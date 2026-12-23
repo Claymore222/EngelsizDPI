@@ -99,6 +99,18 @@ ve çakışma bulunur; operatör seçimi de formda zorunludur. Ardından ilk bak
   bırakıldığı için tam temizlik için **tepsiden Çıkış** gerekir. İhtiyaç olursa "Bağlantıyı kes"in sürücüyü de
   bırakması seçenek olarak eklenebilir (1.1'i bozmamaya dikkat).
 
+### 1.9 Hata 0x8032000A: "Windows ağ filtresi açılamadı (nesne kullanımda)" — *kök neden bilinmiyor, artık algılanıyor*
+
+- **Belirti:** Günlükte `GoodbyeDPI filtresini açamadı, durduruldu (deneme filtresi: hata 0x8032000A)`. Eski
+  sürümlerde `Error opening filter: -2144206838 The object is referenced by other objects…`, 20 sn boyunca sahte bir
+  "Bağlı"/"Kısmen açık", ardından "Bağlantı koptu".
+- **Neden:** Windows'un filtreleme altyapısı (WFP) GoodbyeDPI'ın filtresini eklemeyi reddediyor (`FWP_E_IN_USE`).
+  Neyin tetiklediği bilinmiyor; bir olay ağ değişikliğinden hemen sonra başladı.
+- **Çözüm:** Bilgisayarı yeniden başlatmak. Görülen olayda uygulamayı kapatıp açmak yetmedi, yeniden başlatma düzeltti.
+- **Şimdi:** Uygulama durumu birkaç saniyede fark eder, "Bağlanamadı" der ve Otomatik bul'u boşuna çalıştırmaz.
+- `(filtresi denetlenemedi)` satırı hata değildir: sürücü sorgulanamamış, bağlantı eskisi gibi sürmüştür.
+- `deneme filtresi: açıldı` yazıyorsa sorun geçici ya da yalnızca GoodbyeDPI'a özeldir; tekrar bağlanmayı deneyin.
+
 ---
 
 ## 2. Operatör tarafındaki değişiklikler
@@ -253,7 +265,8 @@ ve çakışma bulunur; operatör seçimi de formda zorunludur. Ardından ilk bak
 
 ### 4.4 Otomatik bul çok uzun sürüyor — *tasarım gereği*
 
-- Her profil: motor yeniden başlatma + 1,5 sn bekleme + en fazla 8 sn test. 5 profil ~1 dakikayı bulabilir.
+- Her profil: motor yeniden başlatma + ~2 sn bekleme (filtre denetimi dahil) + en fazla 8 sn test. 5 profil ~1
+  dakikayı bulabilir. Motor başlatılamazsa arama ilk yöntemde durur.
   Profil eklerken bu süre de uzar.
 
 ### 4.5 Tepsi ikonu kayboldu — *olası*

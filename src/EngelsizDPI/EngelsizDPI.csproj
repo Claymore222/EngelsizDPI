@@ -27,6 +27,8 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <DebugType>none</DebugType>
+    <!-- DOTNET_STARTUP_HOOKS ortam değişkeniyle uygulamaya (yani yönetici sürecine) dışarıdan kod yüklenmesin. -->
+    <StartupHookSupport>false</StartupHookSupport>
   </PropertyGroup>
 
   <ItemGroup>

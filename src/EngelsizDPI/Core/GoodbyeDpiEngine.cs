@@ -40,8 +40,8 @@ public sealed class GoodbyeDpiEngine : IBypassEngine
         var driverError = await OpenDriverAsync(ct);
         if (driverError is { } code)
         {
-            Log.Write($"WinDivert açılamadı: hata {code}");
-            throw new EngineException(WinDivertKeepAlive.Describe(code) + $" (hata kodu {code})");
+            Log.Write($"WinDivert açılamadı: hata {WinDivertKeepAlive.FormatCode(code)}");
+            throw DriverError(code);
         }
 
         var psi = new ProcessStartInfo(ExePath)
@@ -83,6 +83,10 @@ public sealed class GoodbyeDpiEngine : IBypassEngine
 
         // WinDivert sürücüsü açılamazsa (antivirüs, uyumsuz sürüm) GoodbyeDPI hata verip kapanır.
         await Task.Delay(1500, ct);
+        // Filtresini açamayan GoodbyeDPI ise 20 saniye daha ayakta kalır; o yüzden filtre sürücüye sorulur.
+        var filter = process.HasExited
+            ? FilterState.Missing
+            : await _driver.WaitForFilterAsync(process, TimeSpan.FromSeconds(8), ct);
         if (process.HasExited)
         {
             _process = null;
@@ -90,8 +94,22 @@ public sealed class GoodbyeDpiEngine : IBypassEngine
             Log.Write($"GoodbyeDPI hemen kapandı, çıkış kodu {process.ExitCode}");
             throw new EngineException("GoodbyeDPI hemen kapandı: " + (LastOutputLine() ?? $"çıkış kodu {process.ExitCode}"));
         }
-        Log.Write("GoodbyeDPI çalışıyor");
+        if (filter == FilterState.Missing)
+        {
+            // Süreç şimdi kapatılınca kendi hata satırını yazamaz; Windows'un hata kodu ayrıca öğrenilir.
+            await StopAsync();
+            var filterError = await Task.Run(_driver.ProbeFilter, ct);
+            Log.Write("GoodbyeDPI filtresini açamadı, durduruldu (deneme filtresi: " +
+                      (filterError is { } e ? $"hata {WinDivertKeepAlive.FormatCode(e)})" : "açıldı)"));
+            throw filterError is { } error
+                ? DriverError(error)
+                : new EngineException("GoodbyeDPI ağ filtresini açamadı. Tekrar bağlanmayı deneyin; düzelmezse bilgisayarı yeniden başlatın.");
+        }
+        Log.Write(filter == FilterState.Open ? "GoodbyeDPI çalışıyor" : "GoodbyeDPI çalışıyor (filtresi denetlenemedi)");
     }
+
+    private static EngineException DriverError(int code) =>
+        new(WinDivertKeepAlive.Describe(code) + $" (hata kodu {WinDivertKeepAlive.FormatCode(code)})");
 
     private async Task<int?> OpenDriverAsync(CancellationToken ct)
     {
@@ -166,9 +184,9 @@ public sealed class GoodbyeDpiEngine : IBypassEngine
     {
         var conflicts = new List<string>();
 
-        if (RunTool("sc.exe", "query", LegacyServiceName) == 0)
+        if (RunTool(SystemTools.Sc, "query", LegacyServiceName) == 0)
             conflicts.Add("Eski bir GoodbyeDPI servisi kurulu (GoodbyeDPI-Turkey veya DNSChanger).");
-        if (RunTool("schtasks.exe", "/query", "/tn", LegacyStartupTask) == 0)
+        if (RunTool(SystemTools.Schtasks, "/query", "/tn", LegacyStartupTask) == 0)
             conflicts.Add("Eski DNSChanger uygulaması Windows açılışında başlayacak şekilde ayarlı.");
 
         var ownPid = _process?.Id;
@@ -180,9 +198,9 @@ public sealed class GoodbyeDpiEngine : IBypassEngine
 
     public Task RemoveConflictsAsync() => Task.Run(() =>
     {
-        RunTool("sc.exe", "stop", LegacyServiceName);
-        RunTool("sc.exe", "delete", LegacyServiceName);
-        RunTool("schtasks.exe", "/delete", "/tn", LegacyStartupTask, "/f");
+        RunTool(SystemTools.Sc, "stop", LegacyServiceName);
+        RunTool(SystemTools.Sc, "delete", LegacyServiceName);
+        RunTool(SystemTools.Schtasks, "/delete", "/tn", LegacyStartupTask, "/f");
         // Eski uygulama indirilirken "DNSChangerApp (1).exe" gibi farklı adlarla kaydedilmiş olabilir.
         foreach (var p in Process.GetProcesses().Where(p => p.ProcessName.StartsWith("DNSChangerApp", StringComparison.OrdinalIgnoreCase)))
         {
@@ -198,7 +216,7 @@ public sealed class GoodbyeDpiEngine : IBypassEngine
 
         // Eski araçtan kalan WinDivert sürücüsü kaldırılır; ancak sürücüyü biz tutuyorsak durdurulmaz, çünkü
         // kullanımdaki sürücüyü durdurmak bağlantıyı koparır ve sürücü kaldırılana kadar yeniden açılamaz.
-        if (!IsRunning && !_driver.IsOpen) RunTool("sc.exe", "stop", "WinDivert");
+        if (!IsRunning && !_driver.IsOpen) RunTool(SystemTools.Sc, "stop", "WinDivert");
         Log.Write("Çakışmalar kaldırıldı");
     });
 

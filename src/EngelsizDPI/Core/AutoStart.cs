@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.Versioning;
 using System.Security;
 using System.Security.Principal;
 using System.Text;
@@ -59,6 +60,7 @@ public static partial class AutoStart
     }
 
     /// <summary>UAC'siz başlatma görevini (yeniden) oluşturur.</summary>
+    [SupportedOSPlatform("windows")]
     public static void EnsureLauncher(string exe)
     {
         CreateTask(LauncherTask, "Uygulamayı UAC sormadan başlat", exe, logonTrigger: false, arguments: FromTaskArg);
@@ -99,6 +101,7 @@ public static partial class AutoStart
     private static string CurrentExe() =>
         Environment.ProcessPath ?? throw new InvalidOperationException("Uygulama yolu bulunamadı.");
 
+    [SupportedOSPlatform("windows")]
     private static void CreateTask(string name, string description, string exe, bool logonTrigger, string? arguments)
     {
         var user = SecurityElement.Escape($"{Environment.UserDomainName}\\{Environment.UserName}");
@@ -132,7 +135,10 @@ public static partial class AutoStart
             </Task>
             """;
 
-        var xmlPath = Path.Combine(Path.GetTempPath(), $"engelsizdpi-task-{Guid.NewGuid():N}.xml");
+        // Kullanıcının yazabildiği bir klasörde (%TEMP%) dursaydı, sıradan bir program dosyayı schtasks okumadan
+        // değiştirip kendini yönetici olarak çalışacak göreve yazdırabilirdi.
+        Directory.CreateDirectory(Installer.InstallDir);
+        var xmlPath = Path.Combine(Installer.InstallDir, $"task-{Guid.NewGuid():N}.xml");
         try
         {
             File.WriteAllText(xmlPath, xml, Encoding.Unicode);
@@ -147,7 +153,7 @@ public static partial class AutoStart
 
     private static (int ExitCode, string Output) RunSchtasks(params string[] args)
     {
-        var psi = new ProcessStartInfo("schtasks.exe")
+        var psi = new ProcessStartInfo(SystemTools.Schtasks)
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
         };

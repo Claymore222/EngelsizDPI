@@ -118,12 +118,15 @@ src/EngelsizDPI/
     NativeExtraction.cs           Yerel kütüphaneleri %TEMP% yerine Program Files altına çıkarmak için yeniden başlatma
     GoodbyeDpiEngine.cs           Motor: dosyaları çıkarır, goodbyedpi.exe'yi başlatır, çakışmaları bulur
     WinDivertKeepAlive.cs         Sürücüye boş bir handle tutar (1058 hatası çözümü)
+    WinDivertHandles.cs           Açık WinDivert handle'larını listeler: GoodbyeDPI'ın filtresi gerçekten açık mı
     KillOnCloseJob.cs             Job Object: uygulama ölünce goodbyedpi da ölür
     IBypassEngine.cs              Motor arayüzü + EngineFactory
     ConnectivityTester.cs         Sitenin gerçekten açılıp açılmadığını ölçer
     SecureDns.cs                  Güvenli DNS sunucusu sabitleri, sunucuyu sınama, internet var mı kontrolü
     ProblemReport.cs              "Sorun bildir": durum metni ve önceden doldurulmuş GitHub form adresi
     Profiles.cs                   Yöntemler
+    MethodFinder.cs               Otomatik bul'un karar mantığı (yan etkisiz)
+    SystemTools.cs                Windows araçlarının tam yolları (schtasks, sc, cmd, ping, explorer)
     SitePacks.cs                  Paket kataloğu: ayrıştırma, doğrulama, uzaktan yenileme
     SiteScanner.cs                Eklenen sitenin kullandığı engelli alan adlarını bulur
     UpdateService.cs              GitHub Releases'ten kendini güncelleme
@@ -246,6 +249,16 @@ altındadır. Aynı sebeple:
   günlük yazdığı için `AppPaths.SecureDataDir` her açılışta klasörün izinlerini SYSTEM/Yöneticiler tam,
   Kullanıcılar salt okunur olarak sıfırlar ve sahibini Yöneticiler yapar.
 - **Bağlantılar ve günlük** Explorer üzerinden normal kullanıcı yetkisiyle açılır (`Shell`).
+- **Görev XML'i** `%TEMP%`'e değil kurulum klasörüne yazılır (`AutoStart.CreateTask`). `%TEMP%`'te dursaydı sıradan
+  bir program dosyayı `schtasks` okumadan değiştirip kendini yönetici olarak çalışacak göreve yazdırabilirdi.
+- **Windows araçları tam yolla çağrılır** (`SystemTools`). Yalnızca ad verilirse Windows önce exe'nin kendi klasörüne
+  bakar; ilk kurulumda bu İndirilenler'dir. Kaldırmadaki `cmd` ayrıca `/d` ile (kullanıcının AutoRun komutu
+  çalışmasın) ve System32'de başlatılır.
+- **.NET başlangıç kancaları** (`DOTNET_STARTUP_HOOKS`) yayın derlemesinde kapalıdır (`StartupHookSupport=false`).
+  Görev kullanıcının ortam değişkenleriyle başladığı için açık kalsaydı, `Main`'den önce yönetici sürecine kod
+  yüklenebilirdi. **Eksik kalan:** .NET çalışma zamanı başka ortam değişkenlerini de `Main`'den önce okur ve bunlar
+  proje ayarıyla kapatılamaz. Tam çözüm, bu değişkenleri temizleyip asıl exe'yi başlatan küçük bir yerel (.NET
+  çalışma zamanı kullanmayan) başlatıcıdır; görev onu çalıştırmalıdır. Henüz yapılmadı.
 - **Kalan bilinen nokta:** Ayarlar ve paket önbelleği kullanıcıya özel olduğu için `%AppData%\EngelsizDPI`
   altındadır ve yönetici süreci oraya yazar. Kötü niyetli bir program oraya bağlantı koyup yazmayı başka yere
   yönlendirebilir; yazılan içerik (JSON ayarlar) ve dosya adları sabit olduğu için etkisi sınırlıdır. Okunan
@@ -281,6 +294,8 @@ gizli bir `cmd` bırakılır.
 5. `goodbyedpi.exe <profil> [--dns-addr ...] --blacklist hosts.txt` alt süreç olarak, penceresiz başlatılır ve
    Job Object'e bağlanır.
 6. 1,5 sn beklenir; süreç kapandıysa çıktısındaki son hata satırıyla birlikte hata fırlatılır.
+7. **Filtre denetimi** (`WaitForFilterAsync`): GoodbyeDPI'ın paket filtresinin açık olduğu sürücüye sorulur, en fazla 8
+   sn beklenir. Açılmadıysa süreç durdurulur, hata kodu öğrenilir ve bağlantı "Bağlanamadı" olur.
 
 **WinDivertKeepAlive, projenin en önemli dersidir.** WinDivert, son handle kapanınca sürücüyü kaldırır ve bu
 birkaç saniye sürer. O arada goodbyedpi yeniden başlatılırsa `Error opening filter: 1058` (ya da 1060, 1072)
@@ -292,6 +307,19 @@ yeniden başlattığından uygulama bu kısır döngüye düşüyordu ("Açılma
 uygulama ömrü boyunca açık tutar. Sürücü hep yüklü kalır. İlk açılışta geçici hatalar (1058/1060/1072) 15 sn
 boyunca yeniden denenir. Yan faydası: goodbyedpi'ın çıktısı pipe'ta tamponlandığı için hata ancak süreç
 kapanınca görünür, ama sürücü hatası bu sayede anında öğrenilir.
+
+**Filtre denetimi neden var?** `"false"` filtreli handle Windows'un ağ filtrelerine (WFP) hiçbir şey eklemez; onun
+açılması goodbyedpi'ın filtresinin de açılacağını göstermez. Filtresini açamayan goodbyedpi 20 sn daha ayakta
+kaldığı için uygulama "çalışıyor" sanıyor, Otomatik bul da suçu yöntemlerde arıyordu. `WinDivertHandles`,
+WinDivert'in REFLECT katmanıyla açık handle'ları listeler (WinDivert'in `windivertctl list` aracıyla aynı yöntem).
+Değiştirirken dikkat:
+
+- Sürücü "açıldı" olayını filtreyi eklemeden **önce** bildirir; bu yüzden handle iki kez üst üste görülmelidir.
+- `-9` yöntemi QUIC için `DROP` bayraklı ayrı bir filtre de açar. Yalnızca **bayraksız** ağ filtresi sayılır.
+- Liste alınamazsa ya da bizim kendi handle'ımızı göstermiyorsa sonuç `Unknown`'dır ve bağlantı eskisi gibi sürer.
+  Denetimin kendisi bozulursa çalışan kullanıcıların bağlantısı kesilmemeli.
+- Süreç erken durdurulunca goodbyedpi kendi hata satırını yazamaz; kod, zararsız bir deneme filtresi açılarak
+  öğrenilir (`ProbeFilter`).
 
 **Diğer ayrıntılar:**
 
@@ -345,7 +373,9 @@ o anda bir işlem yapıyorsa (`_gate` meşgul) o tur atlanır.
 2. Güvenli DNS'in durumu motorun başlatıldığı durumdan farklıysa (düştü ya da düzeldi) yeniden bağlanılır.
 3. Yalnızca **daha önce açık olan** paketler yeniden test edilir. Biri kapandıysa aynı yöntemle yeniden
    bağlanılır, yine kapalıysa Otomatik bul çalıştırılır. Baştan beri açılmayan paketler yok sayılır; ölü bir özel
-   site her 5 dakikada motoru yeniden başlatmasın.
+   site her 5 dakikada motoru yeniden başlatmasın. Motor hiç başlatılamadıysa Otomatik bul çalıştırılmaz.
+4. Hiçbir paket açık değilse hepsi motora dokunmadan yeniden test edilir; açılan varsa durum güncellenir. Böylece
+   geçici bir kesintiden sonra ekran "Kısmen açık"ta takılı kalmaz.
 
 Tepsi ikonu "Kısmen açık" durumunda da hata rengine döner; pencere kapalıyken kullanıcı bunu yalnızca oradan
 görür.
@@ -358,8 +388,13 @@ açılmadı ve internet yoksa karar verilmez (bir sonraki bağlantıda tekrar ba
 seçmesi ve Otomatik bul da yöntemi doğrulanmış sayar. Eski kullanıcılarda alan yoktur (false); siteleri zaten
 açıksa ilk bağlantıda yalnızca doğrulanmış olarak işaretlenir.
 
-**Otomatik bul:** Bütün profilleri sırayla dener, en çok paketi açanı seçer, tamamı açılınca durur. Seçimi
-kaydeder; döngü tam başarı olmadan bittiyse motoru en iyi profille yeniden başlatır.
+**Otomatik bul** (karar mantığı `MethodFinder`): Bütün profilleri sırayla dener, en çok paketi açanı seçer, tamamı
+açılınca durur. Seçimi kaydeder; döngü tam başarı olmadan bittiyse motoru en iyi profille yeniden başlatır.
+
+- **Hiçbiri site açmadıysa mevcut yöntem korunur.** Eskiden listenin ilki (Standart) kaydediliyor, internet ya da
+  motor sorununda çalışan yöntem kayboluyordu.
+- Eşitlikte mevcut yöntem tercih edilir.
+- Motor başlatılamazsa (`-1`) arama durur; sorun yöntemde değildir ve `ProfileConfirmed` değişmez.
 
 **Açılışta bağlanma:** `StartupAsync`, "Açılışta otomatik bağlan" açıksa ya da `--connect` verildiyse ağ
 bağdaştırıcısının hazır olmasını 30 sn'ye kadar bekleyip bağlanır.
@@ -569,7 +604,8 @@ dotnet publish src/EngelsizDPI -c Release -r win-x64 -o publish   # tek dosya ex
   atlanan sürüm (`StartupHealth`), DNS sorgu paketi ve yanıt doğrulama, yerel sahte sunucuyla DNS sınaması
   (`SecureDns`), sürüm yönlendirmesi ayrıştırma (`ParseLatestRedirect`), sürüm ayrıştırma, release ayrıştırma, checksum, exe
   değiştirme (açıkken dahil), paket ayrıştırma ve doğrulama, paket seçimi saklama, host listesi, tarayıcı
-  alan adı çıkarma, `IsCovered`, `NormalizeDomain`. Motor, görevler ve arayüz akışları için otomatik test
+  alan adı çıkarma, `IsCovered`, `NormalizeDomain`, Otomatik bul kararı (`MethodFinder`), filtre denetiminin kararı ve
+  WinDivert kaydının okunması (`WinDivertHandles`), araç yolları ve kaldırma komutu. Motorun kendisi, görevler ve arayüz akışları için otomatik test
   **yoktur**; bunlar elle denenir.
 - Bağlantıyı yönetici olmadan ölçmek için `ConnectivityTester.CanReachAsync`'i çağıran küçük bir konsol
   programı ya da `curl -sv https://alanadi/` yeterlidir.

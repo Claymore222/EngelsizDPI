@@ -25,7 +25,7 @@ public static class Shell
             return;
         }
         if (target.Length > MaxExplorerArgument && TryWriteShortcut(target) is { } shortcut) target = shortcut;
-        Start("explorer.exe", target);
+        Start(SystemTools.Explorer, target);
     }
 
     private static string? TryWriteShortcut(string url)
@@ -52,7 +52,7 @@ public static class Shell
 
     /// <summary>Dosyayı varsayılan programıyla, Explorer üzerinden normal kullanıcı yetkisiyle açar.</summary>
     public static void OpenFile(string path) =>
-        Start(OperatingSystem.IsWindows() ? "explorer.exe" : "open", path);
+        Start(OperatingSystem.IsWindows() ? SystemTools.Explorer : "open", path);
 
     private static void Start(string exe, string arg)
     {

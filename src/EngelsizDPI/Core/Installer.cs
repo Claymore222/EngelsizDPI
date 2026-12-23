@@ -180,13 +180,21 @@ public static partial class Installer
         }
 
         // Çalışan exe kendini silemez; kapandıktan birkaç saniye sonra klasörü silen bir komut bırakılır.
-        Process.Start(new ProcessStartInfo("cmd.exe", $"/c ping 127.0.0.1 -n 4 >nul & rmdir /s /q \"{InstallDir}\"")
+        Process.Start(DelayedDelete(InstallDir));
+    }
+
+    /// <summary>
+    /// Klasörü birkaç saniye sonra silen gizli komut. Yönetici olarak çalıştığı için araçlar tam yolla çağrılır, çalışma
+    /// klasörü kullanıcının yazamadığı System32'dir (cmd önce çalışma klasörüne bakar) ve /d ile kullanıcının
+    /// kayıt defterindeki cmd AutoRun komutu atlanır.
+    /// </summary>
+    internal static ProcessStartInfo DelayedDelete(string dir) =>
+        new(SystemTools.Cmd, $"/d /c {SystemTools.Ping} 127.0.0.1 -n 4 >nul & rmdir /s /q \"{dir}\"")
         {
             UseShellExecute = false,
             CreateNoWindow = true,
-            WorkingDirectory = Path.GetTempPath(),
-        });
-    }
+            WorkingDirectory = Environment.SystemDirectory,
+        };
 
     public static void LaunchInstalled(IEnumerable<string> args)
     {

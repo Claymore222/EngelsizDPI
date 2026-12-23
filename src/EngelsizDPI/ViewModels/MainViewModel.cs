@@ -487,7 +487,8 @@ public sealed partial class MainViewModel : ObservableObject
 
             var before = SelectedProfile;
             Log.Write($"İlk bağlantı: {before.Name} yöntemi siteleri açmadı, Otomatik bul çalışıyor");
-            await AutoFindCoreAsync();
+            // Motor yarıda açılamaz olduysa yöntem doğrulanmış sayılmaz.
+            if (!await AutoFindCoreAsync()) return;
             if (SelectedProfile != before)
                 Notice = $"Bağlantınızda en iyi çalışan yöntem otomatik olarak seçildi: {SelectedProfile.Name}.";
         }
@@ -512,32 +513,43 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    private async Task AutoFindCoreAsync()
+    /// <summary>Otomatik bul (bkz. <see cref="MethodFinder"/>). Motor başlatılamadığı için sonuç alınamadıysa false.</summary>
+    private async Task<bool> AutoFindCoreAsync()
     {
-        BypassProfile? best = null, lastTried = null;
-        var bestScore = -1;
-        for (var i = 0; i < Profiles.Count; i++)
+        var current = SelectedProfile;
+        var siteCount = ActivePacks().Count;
+        if (siteCount == 0)
         {
-            lastTried = Profiles[i];
-            var score = await ConnectCoreAsync(lastTried, $"{lastTried.Name} deneniyor ({i + 1}/{Profiles.Count})");
-            if (score > bestScore) (best, bestScore) = (lastTried, score);
-            if (score == ActivePacks().Count) break;
+            // Test edilecek site yok; yöntemler karşılaştırılamaz.
+            await ConnectCoreAsync(current);
+            return false;
         }
 
-        if (best is null) return;
-        if (best != SelectedProfile)
+        var result = await MethodFinder.FindAsync(Profiles, current, siteCount, i =>
+            ConnectCoreAsync(Profiles[i], $"{Profiles[i].Name} deneniyor ({i + 1}/{Profiles.Count})"));
+
+        if (result.Choice != current)
         {
             _loading = true;
-            SelectedProfile = best;
+            SelectedProfile = result.Choice;
             _loading = false;
-            _settings.ProfileId = best.Id;
+            _settings.ProfileId = result.Choice.Id;
             _settings.Save();
         }
-        // Döngü tam başarı olmadan bittiyse motor son denenen yöntemle çalışıyordur.
-        if (best != lastTried) await ConnectCoreAsync(best);
+        if (result.NeedsReconnect) await ConnectCoreAsync(result.Choice);
+
+        if (!result.AnyOpened)
+        {
+            Log.Write(result.EngineFailed
+                ? $"Otomatik bul: motor başlatılamadı, {current.Name} yöntemi korunuyor"
+                : $"Otomatik bul: hiçbir yöntem site açmadı, {current.Name} yöntemi korunuyor");
+            if (result.EngineFailed) return false;
+            if (IsConnected) StatusDetail = $"Hiçbir yöntem siteleri açamadı · {current.Name} yöntemi korunuyor";
+        }
 
         _settings.ProfileConfirmed = true;
         _settings.Save();
+        return true;
     }
 
     // ---- Sağlık denetimi ----
@@ -571,7 +583,8 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>
     /// Yalnızca bozulmaya tepki verir: daha önce açık olan bir site kapandıysa ya da güvenli DNS'in durumu değiştiyse
     /// yeniden bağlanır; yine olmazsa Otomatik bul'u dener. Baştan beri açılmayan bir site (ör. kapanmış bir
-    /// özel site) her denetimde motoru yeniden başlatmasın diye yok sayılır.
+    /// özel site) her denetimde motoru yeniden başlatmasın diye yok sayılır. Hiçbir site açık değilse yalnızca sessizce
+    /// yeniden test edilir; kesinti geçince durum motora dokunmadan düzelir.
     /// </summary>
     private async Task HealthCheckAsync(string reason)
     {
@@ -595,13 +608,23 @@ public sealed partial class MainViewModel : ObservableObject
             await DnsPins.ApplyAsync(_settings.BuildPinList(SitePacks.All));
 
             var wasOpen = ActivePacks().Where(p => p.Status == PackStatus.Open).ToList();
-            if (wasOpen.Count == 0) return;
+            if (wasOpen.Count == 0)
+            {
+                var active = ActivePacks();
+                var retest = await ConnectivityTester.TestPacksAsync(active.Select(p => p.Pack));
+                // Motor test sürerken kapandıysa "Bağlantı koptu" durumu ezilmez.
+                if (!_engine.IsRunning || !retest.Values.Any(open => open)) return;
+                Log.Write($"Sağlık denetimi ({reason}): siteler yeniden açılıyor");
+                ShowResults(SelectedProfile, active, retest);
+                return;
+            }
             var results = await ConnectivityTester.TestPacksAsync(wasOpen.Select(p => p.Pack));
             var lost = wasOpen.Where(p => !results[p.Pack]).ToList();
             if (lost.Count == 0) return;
 
             Log.Write($"Sağlık denetimi ({reason}): {string.Join(", ", lost.Select(p => p.Name))} kapandı, yeniden bağlanılıyor");
-            await ConnectCoreAsync(SelectedProfile);
+            // Motor başlatılamadıysa sorun yöntemde değildir; Otomatik bul çözmez.
+            if (await ConnectCoreAsync(SelectedProfile) < 0) return;
             if (lost.All(p => p.Status == PackStatus.Open)) return;
 
             Log.Write($"Sağlık denetimi: {SelectedProfile.Name} yöntemi artık açmıyor, Otomatik bul deneniyor");
@@ -717,20 +740,8 @@ public sealed partial class MainViewModel : ObservableObject
 
             if (busyText is null) StatusDetail = "Siteler test ediliyor";
             var results = await ConnectivityTester.TestPacksAsync(active.Select(p => p.Pack));
-            foreach (var p in active) p.Status = results[p.Pack] ? PackStatus.Open : PackStatus.Blocked;
             Log.Write($"Test ({profile.Name}): " + string.Join(", ", results.Select(r => $"{r.Key.Name}={(r.Value ? "açık" : "kapalı")}")));
-
-            var ok = results.Count(r => r.Value);
-            if (ok == active.Count)
-            {
-                SetOn(ConnectionState.On, "Bağlı", $"{profile.Name} yöntemi · {ok} site açık");
-            }
-            else
-            {
-                var failed = string.Join(", ", results.Where(r => !r.Value).Select(r => r.Key.Name));
-                SetOn(ConnectionState.Warning, "Kısmen açık", $"{failed} açılmadı · Otomatik bul'u deneyin");
-            }
-            return ok;
+            return ShowResults(profile, active, results);
         }
         catch (Exception e)
         {
@@ -746,6 +757,24 @@ public sealed partial class MainViewModel : ObservableObject
         {
             IsBusy = false;
         }
+    }
+
+    /// <summary>Test sonuçlarını listeye ve durum kartına yansıtır; açılan site sayısını döner.</summary>
+    private int ShowResults(BypassProfile profile, List<PackItem> active, Dictionary<SitePack, bool> results)
+    {
+        foreach (var p in active) p.Status = results[p.Pack] ? PackStatus.Open : PackStatus.Blocked;
+
+        var ok = results.Count(r => r.Value);
+        if (ok == active.Count)
+        {
+            SetOn(ConnectionState.On, "Bağlı", $"{profile.Name} yöntemi · {ok} site açık");
+        }
+        else
+        {
+            var failed = string.Join(", ", results.Where(r => !r.Value).Select(r => r.Key.Name));
+            SetOn(ConnectionState.Warning, "Kısmen açık", $"{failed} açılmadı · Otomatik bul'u deneyin");
+        }
+        return ok;
     }
 
     private List<PackItem> ActivePacks() => Packs.Where(p => p.Enabled).ToList();

@@ -29,6 +29,8 @@ Bu yüzden uygulamanın, sıradan bir programın kurcalayabileceği hiçbir şey
   | `WinDivert.dll` | `6110bfa44667405179c3e15e12af1b62037e447ed59b054b19042032995e6c7e` |
   | `WinDivert64.sys` | `e69b5ba3f0cd6cfb2983e442636e7f0b342b61b15264b0328317d4559c82cf50` |
 
+- **Zamanlanmış görev dosyası** yalnızca yöneticilerin yazabildiği kurulum klasöründe hazırlanır; Windows araçları
+  (`schtasks`, `sc`, `cmd` vb.) tam yollarıyla çağrılır.
 - **Bağlantılar ve dosyalar** (sürüm notları, sorun formu, günlük) Explorer üzerinden, normal kullanıcı
   yetkisiyle açılır; tarayıcı ya da Not Defteri yönetici olarak başlatılmaz.
 - **Uzaktan gelen site listesi** yalnızca alan adı listesi ve test adresi içerir, doğrulanır. Test adresi
