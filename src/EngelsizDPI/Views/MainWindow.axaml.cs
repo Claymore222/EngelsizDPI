@@ -16,8 +16,9 @@ public partial class MainWindow : Window
     private INotifyPropertyChanged? _watched;
     private readonly Stopwatch _widening = new();
     private double _fromWidth, _toWidth;
-    /// <summary>Panel ekrana sığsın diye pencere ne kadar sola kaydı (fiziksel piksel)? Kapanınca geri alınır.</summary>
-    private int _shiftedLeft;
+    private bool _panelOpen;
+    /// <summary>Panel ekrana sığsın diye pencere sola kaydıysa önceki ve yeni yeri.</summary>
+    private (PixelPoint Before, PixelPoint After)? _shifted;
 
     /// <summary>true olduğunda kapatma gerçekten uygulamadan çıkar; aksi halde pencere tepsiye gizlenir.</summary>
     public bool AllowClose { get; set; }
@@ -25,6 +26,11 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        if (!Motion.Enabled)
+        {
+            Classes.Add("still"); // Stillerdeki geçişleri de kapatır (Styles.axaml).
+            TitleBack.Transitions = null;
+        }
         Home.Scrolled += scrolled => TitleBack.Opacity = scrolled ? 1 : 0;
         Opened += (_, _) => FitHeight();
         Closing += (_, e) =>
@@ -63,7 +69,10 @@ public partial class MainWindow : Window
 
     private void OnChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(MainViewModel.PanelOpen)) Widen(((MainViewModel)sender!).PanelOpen);
+        // PanelOpen sayfa değişince de bildirilir; pencere yalnızca panel açılıp kapanınca değişir.
+        if (e.PropertyName != nameof(MainViewModel.PanelOpen) || ((MainViewModel)sender!).PanelOpen == _panelOpen) return;
+        _panelOpen = !_panelOpen;
+        Widen(_panelOpen);
     }
 
     private void Widen(bool open)
@@ -72,11 +81,22 @@ public partial class MainWindow : Window
         _fromWidth = Width;
         _toWidth = open ? HomeWidth + PanelWidth : HomeWidth;
         // Sağda yer yoksa pencere sola kayar. Her karede hem taşımak hem büyütmek ekranı titretir; o zaman bir kerede yapılır.
-        var shift = open ? ShiftToFit() : _shiftedLeft;
-        _shiftedLeft = open ? shift : 0;
-        if (shift != 0) Position = Position.WithX(Position.X + (open ? -shift : shift));
+        var jump = false;
+        if (open && ShiftToFit() is > 0 and var shift)
+        {
+            var before = Position;
+            Position = before.WithX(before.X - shift);
+            _shifted = (before, Position);
+            jump = true;
+        }
+        else if (!open && _shifted is { } moved)
+        {
+            // Kullanıcı bu arada pencereyi taşıdıysa bıraktığı yerde kalır.
+            if (Position == moved.After) (Position, jump) = (moved.Before, true);
+            _shifted = null;
+        }
 
-        if (shift != 0 || !Motion.Enabled || !IsVisible) SetWidth(_toWidth);
+        if (jump || !Motion.Enabled || !IsVisible) SetWidth(_toWidth);
         else
         {
             _widening.Restart();

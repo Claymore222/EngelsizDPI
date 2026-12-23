@@ -429,4 +429,22 @@ public sealed class ConnectionTests
         Assert.Equal(busy.Order(), busy);
         Assert.Equal(1, busy[^1], 3);
     }
+
+    [Fact]
+    public async Task Impatient_clicks_start_a_single_search()
+    {
+        _net.Result = p => p.Id == "roblox" ? SiteResult.Reset : SiteResult.Open;
+        var vm = Create();
+        await vm.ConnectAsync();
+        var before = _engine.Starts.Count;
+
+        _net.HoldTests = new();
+        var testing = vm.TestAllCommand.ExecuteAsync(null); // Sırayı tutar; arama beklemek zorunda.
+        var first = vm.MainCommand.ExecuteAsync(null);
+        var second = vm.MainCommand.ExecuteAsync(null);
+        _net.HoldTests.SetResult();
+        await Task.WhenAll(testing, first, second);
+        // Tek arama: her yöntem bir kez, en iyisi son değilse bir de onunla yeniden bağlanma.
+        Assert.InRange(_engine.Starts.Count - before, Profiles.All.Count, Profiles.All.Count + 1);
+    }
 }

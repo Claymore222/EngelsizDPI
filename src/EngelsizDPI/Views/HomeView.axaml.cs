@@ -18,7 +18,11 @@ public partial class HomeView : UserControl
     internal void ShowAddBox() => AddButton.Flyout!.ShowAt(AddButton);
 
     // Kutu açılırken henüz odak alamaz.
-    private void OnAddOpened(object? sender, EventArgs e) => Dispatcher.UIThread.Post(AddForm.FocusBox, DispatcherPriority.Input);
+    private void OnAddOpened(object? sender, EventArgs e)
+    {
+        (DataContext as MainViewModel)?.ResetAddForm(); // Kutu kapandıktan sonra biten taramanın yazısı kalmış olabilir.
+        Dispatcher.UIThread.Post(AddForm.FocusBox, DispatcherPriority.Input);
+    }
 
     private void OnAddClosed(object? sender, EventArgs e) => (DataContext as MainViewModel)?.ResetAddForm();
 

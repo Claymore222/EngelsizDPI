@@ -34,10 +34,11 @@ public partial class AddSiteForm : UserControl
     private void Add()
     {
         if (DataContext is not MainViewModel vm) return;
-        // Girdi komutun ilk (beklemesiz) bölümünde denetlenir; hata varsa kutu açık kalır.
+        // Site, komutun ilk (beklemesiz) bölümünde eklenir. Hata ya da "zaten açık" varsa kutu açık kalır ki yazı okunsun.
+        var before = vm.VisiblePacks.Count;
         vm.AddSitesCommand.Execute(null);
-        if (vm.AddFailed) SiteBox.Focus();
-        else Done?.Invoke();
+        if (vm.VisiblePacks.Count > before) Done?.Invoke();
+        else SiteBox.Focus();
     }
 
     private void OnPick(object? sender, RoutedEventArgs e)

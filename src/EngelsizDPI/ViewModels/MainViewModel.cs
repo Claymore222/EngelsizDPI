@@ -160,7 +160,11 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>Kapı ve büyük düğme. Eşzamanlı çalışabilmeli: arama sürerken aynı düğme "İptal" olur.</summary>
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task MainAsync() => StateWarning && !IsBusy ? AutoFindAsync() : ToggleAsync();
+    private Task MainAsync() =>
+        !StateWarning ? ToggleAsync()
+        // Arama sırada bekliyorken yeniden basılırsa ikinci bir arama eklenmez.
+        : AutoFindCommand.IsRunning ? Task.CompletedTask
+        : AutoFindCommand.ExecuteAsync(null);
 
     [RelayCommand]
     private void OpenPage(string page) => Page = Enum.Parse<PanelPage>(page);
