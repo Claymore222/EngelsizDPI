@@ -43,8 +43,8 @@ public sealed partial class PackItem(SitePack pack, bool enabled, bool isCustom 
         Pack.Category.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
         Pack.Domains.Any(d => d.Contains(query, StringComparison.OrdinalIgnoreCase));
 
-    public static PackItem Custom(string domain) =>
-        new(new SitePack("custom:" + domain, domain, "Özel", $"https://{domain}/", [domain]), true, isCustom: true);
+    public static PackItem Custom(string domain, bool enabled = true) =>
+        new(new SitePack("custom:" + domain, domain, "Özel", $"https://{domain}/", [domain]), enabled, isCustom: true);
 }
 
 public sealed partial class ScanSuggestion(string domain) : ObservableObject

@@ -21,11 +21,12 @@ public static class SettingsBackup
     private sealed record Backup(
         string? Kind, string? Method, List<string>? EnabledPacks, List<string>? DisabledPacks, List<string>? Sites,
         bool SecureDns = true, bool AllSites = false, bool ConnectOnLaunch = true, bool AutoUpdate = true,
-        bool Notifications = true, bool RememberNetworks = true, string? Theme = null);
+        bool Notifications = true, bool RememberNetworks = true, string? Theme = null,
+        List<string>? ClosedSites = null);
 
     public static string Export(AppSettings s) => JsonSerializer.Serialize(
         new Backup(Marker, s.ProfileId, s.EnabledPacks, s.DisabledPacks ?? [], s.CustomDomains, s.DnsRedirect, s.AllSites,
-            s.ConnectOnLaunch, s.AutoUpdate, s.Notifications, s.RememberNetworks, s.Theme), JsonOptions);
+            s.ConnectOnLaunch, s.AutoUpdate, s.Notifications, s.RememberNetworks, s.Theme, s.DisabledCustomDomains), JsonOptions);
 
     /// <summary>Yedeği okuyup <paramref name="target"/>'a uygular; geçersizse <see cref="FormatException"/> fırlatır ve hiçbir şeyi değiştirmez.</summary>
     public static void Import(string json, AppSettings target)
@@ -44,6 +45,7 @@ public static class SettingsBackup
         target.EnabledPacks = Ids(b.EnabledPacks);
         target.DisabledPacks = Ids(b.DisabledPacks);
         target.CustomDomains = sites;
+        target.DisabledCustomDomains = sites.Intersect(b.ClosedSites ?? []).ToList();
         target.ProfileId = Profiles.ById(b.Method).Id;
         target.DnsRedirect = b.SecureDns;
         target.AllSites = b.AllSites;

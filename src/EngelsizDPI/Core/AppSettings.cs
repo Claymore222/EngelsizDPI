@@ -25,6 +25,9 @@ public sealed class AppSettings
     /// </summary>
     public List<string>? DisabledPacks { get; set; }
     public List<string> CustomDomains { get; set; } = [];
+
+    /// <summary>Kullanıcının ekleyip sonra kapattığı siteler; <see cref="CustomDomains"/> içinde de dururlar.</summary>
+    public List<string> DisabledCustomDomains { get; set; } = [];
     public bool DnsRedirect { get; set; } = true;
 
     /// <summary>
@@ -90,6 +93,7 @@ public sealed class AppSettings
     {
         s.EnabledPacks ??= [];
         s.CustomDomains ??= [];
+        s.DisabledCustomDomains ??= [];
         s.NetworkMethods ??= [];
         // Eski dosyalarda yalnızca açık paketler tutuluyordu; o zaman bilinen ve açık olmayanlar kapatılmıştı.
         s.DisabledPacks ??= SitePacks.All.Select(p => p.Id).Except(s.EnabledPacks).ToList();
@@ -121,6 +125,14 @@ public sealed class AppSettings
     public void AdoptFirstNetwork(string? network)
     {
         if (network is not null && ProfileConfirmed && NetworkMethods.Count == 0) NetworkMethods[network] = ProfileId;
+    }
+
+    public bool IsCustomEnabled(string domain) => !DisabledCustomDomains.Contains(domain);
+
+    public void SetCustomEnabled(string domain, bool enabled)
+    {
+        DisabledCustomDomains.Remove(domain);
+        if (!enabled) DisabledCustomDomains.Add(domain);
     }
 
     public bool IsPackEnabled(SitePack pack) =>
@@ -158,7 +170,7 @@ public sealed class AppSettings
     /// <summary>Etkin paketlerin ve özel sitelerin birleşik, tekrarsız alan adı listesi.</summary>
     public IReadOnlyList<string> BuildHostList(IEnumerable<SitePack> catalog) =>
         catalog.Where(IsPackEnabled).SelectMany(p => p.Domains)
-            .Concat(CustomDomains.Where(SitePacks.IsValidDomain)) // Elle düzenlenmiş ayar dosyasına karşı
+            .Concat(CustomDomains.Where(d => IsCustomEnabled(d) && SitePacks.IsValidDomain(d))) // Elle düzenlenmiş ayar dosyasına karşı
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 

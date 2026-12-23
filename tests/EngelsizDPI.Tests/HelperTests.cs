@@ -85,7 +85,7 @@ public sealed class HelperTests
     {
         var source = new AppSettings
         {
-            CustomDomains = ["ornek.com"], EnabledPacks = ["wattpad"], DisabledPacks = ["roblox"], DnsRedirect = false,
+            CustomDomains = ["ornek.com", "kapali.com"], DisabledCustomDomains = ["kapali.com"], EnabledPacks = ["wattpad"], DisabledPacks = ["roblox"], DnsRedirect = false,
             Notifications = false, ProfileId = Profiles.All[2].Id, NetworkMethods = { ["ag"] = "x" }, Theme = AppTheme.Dark,
         };
         var json = SettingsBackup.Export(source);
@@ -93,7 +93,8 @@ public sealed class HelperTests
 
         var target = new AppSettings { CustomDomains = ["eski.com"] };
         SettingsBackup.Import(json, target);
-        Assert.Equal(["ornek.com"], target.CustomDomains);
+        Assert.Equal(["ornek.com", "kapali.com"], target.CustomDomains);
+        Assert.Equal(["kapali.com"], target.DisabledCustomDomains);
         Assert.Equal(["wattpad"], target.EnabledPacks);
         Assert.Equal(["roblox"], target.DisabledPacks);
         Assert.Equal(Profiles.All[2].Id, target.ProfileId);

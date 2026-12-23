@@ -96,4 +96,40 @@ public sealed class SiteListTests
 
     [Fact]
     public void Custom_sites_are_not_named_in_the_log() => Assert.Equal("özel site", PackItem.Custom("ornek.com").LogName);
+
+    [Fact]
+    public async Task Added_site_can_be_turned_off_without_deleting()
+    {
+        _settings.CustomDomains.Add("ornek.com");
+        var vm = Create();
+        await vm.ConnectAsync();
+        var item = vm.Packs.Single(p => p.IsCustom);
+        item.Enabled = false;
+        Assert.Equal(["ornek.com"], _settings.CustomDomains);
+        Assert.DoesNotContain("ornek.com", _engine.Starts[^1].Hosts);
+        Assert.Contains(item, vm.ReadySites);
+
+        vm.RebuildPacks(); // Yeniden açılışta da kapalı kalmalı.
+        Assert.False(vm.Packs.Single(p => p.IsCustom).Enabled);
+
+        vm.SiteQuery = "ornek.com ornek2.com"; // Yeniden yazınca açılır, ikinci kez eklenmez.
+        await vm.AddSitesCommand.ExecuteAsync(null);
+        Assert.Equal(["ornek.com", "ornek2.com"], _settings.CustomDomains);
+        Assert.Contains("ornek.com", _engine.Starts[^1].Hosts);
+        Assert.All(vm.Packs.Where(p => p.IsCustom), p => Assert.True(p.Enabled));
+    }
+
+    [Fact]
+    public async Task Removing_a_turned_off_site_keeps_the_connection()
+    {
+        _settings.CustomDomains.Add("ornek.com");
+        _settings.SetCustomEnabled("ornek.com", false);
+        var vm = Create();
+        await vm.ConnectAsync();
+        vm.RemoveSiteCommand.Execute(vm.Packs.Single(p => p.IsCustom));
+        Assert.Empty(_settings.DisabledCustomDomains);
+        vm.UndoRemoveCommand.Execute(null);
+        Assert.False(vm.Packs.Single(p => p.IsCustom).Enabled);
+        Assert.Single(_engine.Starts);
+    }
 }

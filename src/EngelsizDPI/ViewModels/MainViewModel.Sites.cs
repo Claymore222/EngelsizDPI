@@ -18,6 +18,7 @@ public sealed partial class MainViewModel
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanUndo))] private string? _undoText;
 
     private string? _removedDomain;
+    private bool _removedWasEnabled;
     /// <summary>Son eklenen sitenin taramada bulunan adresleri ("Herkese öner" yalnızca bunları yazar).</summary>
     private readonly List<string> _relatedDomains = [];
 
@@ -52,7 +53,7 @@ public sealed partial class MainViewModel
         foreach (var item in Packs) item.PropertyChanged -= OnPackChanged;
         Packs.Clear();
         foreach (var pack in SitePacks.All) Packs.Add(new PackItem(pack, _settings.IsPackEnabled(pack)));
-        foreach (var domain in _settings.CustomDomains) Packs.Add(PackItem.Custom(domain));
+        foreach (var domain in _settings.CustomDomains) Packs.Add(PackItem.Custom(domain, _settings.IsCustomEnabled(domain)));
         foreach (var item in Packs)
         {
             if (item.Enabled && previous.TryGetValue(item.Pack.Id, out var old)) item.CopyStatus(old);
@@ -105,8 +106,9 @@ public sealed partial class MainViewModel
 
     private void OnPackChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (_loading || e.PropertyName != nameof(PackItem.Enabled) || sender is not PackItem { IsCustom: false } item) return;
-        _settings.SetPackEnabled(item.Pack, item.Enabled);
+        if (_loading || e.PropertyName != nameof(PackItem.Enabled) || sender is not PackItem item) return;
+        if (item.IsCustom) _settings.SetCustomEnabled(item.Pack.Domains[0], item.Enabled);
+        else _settings.SetPackEnabled(item.Pack, item.Enabled);
         item.Status = PackStatus.None;
         RefreshLists();
         // İlk açılış ekranında seçimler "Bağlan"a basılınca kaydedilir.
@@ -151,17 +153,15 @@ public sealed partial class MainViewModel
         if (LastAddedDomain is not null && IsConnected) await ScanAsync();
     }
 
-    private void AddCustom(IEnumerable<string> domains)
+    private void AddCustom(IEnumerable<string> domains, bool enabled = true)
     {
-        foreach (var domain in domains.Where(d => !_settings.CustomDomains.Contains(d)))
+        foreach (var domain in domains)
         {
-            _settings.CustomDomains.Add(domain);
-            var item = PackItem.Custom(domain);
-            item.PropertyChanged += OnPackChanged;
-            Packs.Add(item);
+            _settings.SetCustomEnabled(domain, enabled);
+            if (!_settings.CustomDomains.Contains(domain)) _settings.CustomDomains.Add(domain);
         }
         (UndoText, _removedDomain) = (null, null);
-        RefreshLists();
+        RebuildPacks(); // Kapalı duran bir site yeniden yazıldıysa satırı da açılır.
     }
 
     /// <summary>Kullanıcının eklediği siteyi siler; "Geri al" ile geri gelir.</summary>
@@ -172,19 +172,28 @@ public sealed partial class MainViewModel
         var domain = item.Pack.Domains[0];
         item.PropertyChanged -= OnPackChanged;
         _settings.CustomDomains.Remove(domain);
+        _settings.SetCustomEnabled(domain, true); // Kapalılar listesinde iz kalmasın.
         Packs.Remove(item);
         RefreshLists();
         (UndoText, _removedDomain) = ($"{domain} silindi", domain);
+        _removedWasEnabled = item.Enabled;
         if (LastAddedDomain == domain) (LastAddedDomain, AddMessage) = (null, null);
-        SaveAndReconnect();
+        SaveSites(item.Enabled);
     }
 
     [RelayCommand]
     private void UndoRemove()
     {
         if (_removedDomain is not { } domain) return;
-        AddCustom([domain]);
-        SaveAndReconnect();
+        AddCustom([domain], _removedWasEnabled);
+        SaveSites(_removedWasEnabled);
+    }
+
+    /// <summary>Kapalı bir siteyi silmek ya da geri almak bağlantıyı etkilemez, yeniden bağlanılmaz.</summary>
+    private void SaveSites(bool reconnect)
+    {
+        if (reconnect) SaveAndReconnect();
+        else _settings.Save();
     }
 
     // ---- Tarama ve öneri ----

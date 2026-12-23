@@ -489,7 +489,7 @@ onu eski anlamına göre dönüştürür.
 ### Arayüzde
 
 - **Ana sayfa** açık siteleri test sonuçlarıyla gösterir. **Siteler** sekmesinde açık siteler ve açılabilecek hazır
-  siteler tek listededir; hazır site anahtarla açılıp kapatılır, eklenen site silinir ve *Geri al* ile döner.
+  siteler tek listededir; hepsi anahtarla açılıp kapatılır. Eklenen site ayrıca silinebilir ve *Geri al* ile döner.
 - Üstteki kutu hem arar hem ekler. Birden fazla adres yapıştırılabilir (`SiteInput`: boşluk, virgül, satır;
   `https://www.X.com/yol` → `x.com`). Toplu ekleme tek yeniden bağlanma yapar.
 - Tek site eklenince ve bağlıysa `SiteScanner` sitenin HTML'indeki mutlak URL'lerden kayıtlı alan adlarını çıkarır (en
@@ -611,6 +611,7 @@ Ayarlar sadeliği. Tüm metinler Türkçe.
 | `NetworkMethods` | `{}` | Ağ kimliği → o ağda doğrulanmış yöntem (en fazla 50) |
 | `RememberNetworks` | true | Her ağ için ayrı yöntem |
 | `Notifications` | true | Bağlantı kopunca/düzelince Windows bildirimi |
+| `DisabledCustomDomains` | `[]` | Eklenmiş ama kapatılmış siteler (`CustomDomains`'te de dururlar) |
 | `DnsRedirect` | true | Güvenli DNS (Yandex:1253, yedek AdGuard:5353) |
 | `AllSites` | false | Filtresiz mod: `--blacklist` verilmez, yöntem tüm bağlantılara uygulanır |
 | `ConnectOnLaunch` | true | Açılışta bağlan |

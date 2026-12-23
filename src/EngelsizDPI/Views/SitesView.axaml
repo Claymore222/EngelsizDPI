@@ -52,7 +52,7 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:PackItem">
               <Border Classes="row">
-                <Grid ColumnDefinitions="Auto,*,Auto">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto">
                 <Border Width="30" Height="30" CornerRadius="6" Background="{DynamicResource AvatarBrush}" VerticalAlignment="Center">
                   <TextBlock Text="{Binding Initial}" FontWeight="SemiBold" FontSize="13"
                              HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" />
@@ -61,8 +61,8 @@
                   <TextBlock Text="{Binding Name}" FontSize="14" TextTrimming="CharacterEllipsis" />
                   <TextBlock Classes="muted" Text="{Binding Subtitle}" FontSize="12" />
                 </StackPanel>
-                <ToggleSwitch Grid.Column="2" IsChecked="{Binding Enabled}" AutomationProperties.Name="{Binding Name}" IsVisible="{Binding !IsCustom}" />
-                <Button Grid.Column="2" Classes="link quiet" Padding="10" IsVisible="{Binding IsCustom}" ToolTip.Tip="Sil" AutomationProperties.Name="Sil"
+                <ToggleSwitch Grid.Column="2" IsChecked="{Binding Enabled}" AutomationProperties.Name="{Binding Name}" />
+                <Button Grid.Column="3" Classes="link quiet" Padding="10" IsVisible="{Binding IsCustom}" ToolTip.Tip="Sil" AutomationProperties.Name="Sil"
                         Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).RemoveSiteCommand}" CommandParameter="{Binding}">
                   <PathIcon Width="12" Height="12" Data="{DynamicResource CloseIcon}" />
                 </Button>
@@ -73,13 +73,13 @@
       </ItemsControl>
     </Border>
 
-    <TextBlock Classes="section" Text="Hazır siteler" IsVisible="{Binding HasReadySites}" />
+    <TextBlock Classes="section" Text="Kapalı siteler" IsVisible="{Binding HasReadySites}" />
     <Border Classes="card" IsVisible="{Binding HasReadySites}">
       <ItemsControl Classes="rows" ItemsSource="{Binding ReadySites}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:PackItem">
               <Border Classes="row">
-                <Grid ColumnDefinitions="Auto,*,Auto">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto">
                 <Border Width="30" Height="30" CornerRadius="6" Background="{DynamicResource AvatarBrush}" VerticalAlignment="Center">
                   <TextBlock Text="{Binding Initial}" FontWeight="SemiBold" FontSize="13"
                              HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" />
@@ -88,7 +88,11 @@
                   <TextBlock Text="{Binding Name}" FontSize="14" TextTrimming="CharacterEllipsis" />
                   <TextBlock Classes="muted" Text="{Binding Subtitle}" FontSize="12" />
                 </StackPanel>
-                <ToggleSwitch Grid.Column="2" IsChecked="{Binding Enabled}" AutomationProperties.Name="{Binding Name}" IsVisible="{Binding !IsCustom}" />
+                <ToggleSwitch Grid.Column="2" IsChecked="{Binding Enabled}" AutomationProperties.Name="{Binding Name}" />
+                <Button Grid.Column="3" Classes="link quiet" Padding="10" IsVisible="{Binding IsCustom}" ToolTip.Tip="Sil" AutomationProperties.Name="Sil"
+                        Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).RemoveSiteCommand}" CommandParameter="{Binding}">
+                  <PathIcon Width="12" Height="12" Data="{DynamicResource CloseIcon}" />
+                </Button>
                 </Grid>
               </Border>
             </DataTemplate>
