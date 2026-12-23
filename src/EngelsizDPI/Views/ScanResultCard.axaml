@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EngelsizDPI.ViewModels"
+             xmlns:v="using:EngelsizDPI.Views"
+             xmlns:core="using:EngelsizDPI.Core"
+             x:Class="EngelsizDPI.Views.ScanResultCard"
+             x:DataType="vm:MainViewModel">
+  <!-- Eklenen sitenin kullandığı, engelli görünen diğer adresler -->
+  <Border Classes="card" Padding="14,12">
+    <StackPanel Spacing="8">
+      <TextBlock Text="{Binding ScanTitle}" TextWrapping="Wrap" FontSize="13" />
+      <ItemsControl ItemsSource="{Binding ScanResults}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:ScanSuggestion"><CheckBox IsChecked="{Binding Selected}" Content="{Binding Domain}" FontSize="13" /></DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Classes="plain primary" Content="Seçilenleri ekle" Command="{Binding AddSuggestionsCommand}" />
+        <Button Classes="link quiet" Content="Gerek yok" Command="{Binding DismissSuggestionsCommand}" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

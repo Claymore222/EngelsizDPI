@@ -20,7 +20,8 @@ C# / .NET 10 + Avalonia 12, arka planda GoodbyeDPI + WinDivert ve Yandex DNS (po
    yapın; `push`, `tag`, `force-push` yapmayın.
 4. **Arayüz dili Türkçe**, sade ve günlük dil. Kod yorumları da Türkçe ve mevcut yoğunlukta.
 5. **Renkler** yalnızca `App.axaml` tema kaynaklarından (`DynamicResource`), Dark ve Light için ayrı.
-   **Yeşil kullanılmaz**, neon ya da parıltı yok. Vurgu rengi kiremit (`#E86F3A` / açık temada `#C24E1C`).
+   **Yeşil kullanılmaz**, neon ya da parıltı yok. Palet "Gün batımı": koyu mürdüm, açık şeftali; vurgu kayısı
+   (`#FF9D6C` / açık temada `#C24A22`). Tablo: MIMARI §11.
 6. **Sistemi kirletme:** Kalıcı servis kurma, Windows DNS ayarını değiştirme. Yönetici olarak çalışacak
    exe/dll'ler yalnızca Program Files altında durur (UAC'siz yönetici başlatma var, bkz. MIMARI §6).
 7. **Kullanıcıya sormadan** güncelleme kurma ya da uygulamayı yeniden başlatma yok.

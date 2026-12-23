@@ -145,15 +145,20 @@ src/EngelsizDPI/
     UpdateService.cs              GitHub Releases'ten kendini güncelleme
     AppSettings.cs                Ayarlar + AppPaths (tüm dosya yolları)
     AppTheme.cs, Log.cs, Shell.cs
-  ViewModels/MainViewModel.cs     Durum, sekmeler, ilk açılış
+  ViewModels/MainViewModel.cs     Durum, yan panel, ilk açılış
   ViewModels/MainViewModel.Connection.cs  Bağlanma, iptal, durdurma, Otomatik bul, sağlık denetimi
   ViewModels/MainViewModel.Sites.cs       Site listesi, ekleme, silme/geri alma, tarama
   ViewModels/MainViewModel.Settings.cs    Ayarlar, yedekleme, Sorunu bul, sorun bildirme
   ViewModels/PackItem.cs          Liste satırları
   ViewModels/UpdateViewModel.cs   Güncelleme bandı ve tepsi öğesi
-  Views/MainWindow.axaml(.cs)     Tek pencere; kapatınca tepsiye gizlenir
-  Views/HomeView, SitesView, SettingsView, OnboardingView   Sekmeler ve ilk açılış ekranı
-  Views/LogoMark.cs               Logo ve durum animasyonu (pencere, tepsi ve ikon aynı çizimi kullanır)
+  Views/MainWindow.axaml(.cs)     Tek pencere: kendi başlık çubuğu, panel için genişleme; kapatınca tepsiye gizlenir
+  Views/HomeView, OnboardingView  Ana ekran ve ilk açılış ekranı
+  Views/PanelView                 Sağda açılan panel: menü ve sayfalar
+  Views/SitesView, GeneralPage, ConnectionPage, BackupPage, HelpPage   Panel sayfaları
+  Views/AddSiteForm, SiteRow, ScanResultCard   Birden fazla yerde kullanılan parçalar
+  Views/DoorScene.cs              Kapı sahnesi: durum göstergesi ve animasyonları
+  Views/LogoMark.cs               Logo çizimi (tepsi ve uygulama ikonu)
+  Views/Themes.axaml              Düğme ve anahtarın şablonu
   Views/Styles.axaml              Ortak stiller
 tests/EngelsizDPI.Tests/          Testler; Fakes.cs motor ve ağ taklitleri
 tools/Screenshot/                 Arayüzü ekransız render edip PNG kaydeder
@@ -367,11 +372,11 @@ Değiştirirken dikkat:
 
 1. `AppSettings.BuildHostList(catalog)` = etkin paketlerin alan adları + özel siteler (tekrarsız). Liste boşsa
    motor durdurulur.
-2. Durum `Busy`, etkin satırlar "Test ediliyor".
+2. Durum `Busy`, etkin satırlar "Deneniyor".
 3. Motor başlatılır, ardından `ConnectivityTester.TestPacksAsync` her paketin `test` adresine paralel istek atar.
    Yanıt kodu önemsizdir (403/429 da erişim demektir). Bağlantı sıfırlama, zaman aşımı ya da sertifika hatası
-   "kapalı" sayılır. Her testte yeni `SocketsHttpHandler` kullanılır ki eski bağlantı yeniden kullanılmasın.
-4. Hepsi açıksa `On` ("Bağlı"), bazıları kapalıysa `Warning` ("Kısmen açık · Otomatik bul'u deneyin"),
+   "kapalı" sayılır. Sonuçlar geldikçe satırlara yazılır ve `Progress` artar (kapının çerçevesi dolar). Her testte yeni `SocketsHttpHandler` kullanılır ki eski bağlantı yeniden kullanılmasın.
+4. Hepsi açıksa `On` ("Bağlı"), bazıları kapalıysa `Warning` ("Kısmen açık"; ana düğme "Çözüm bul" olur ve Otomatik bul'u başlatır),
    istisna olursa `Error` ("Bağlanamadı" + açıklama).
 
 **Durumlar:** `Off`, `Busy`, `On`, `Warning`, `Error`, `Paused`. Arayüz renkleri `StateOn`, `StateBusy`… bayraklarıyla
@@ -381,7 +386,7 @@ stil sınıfları üzerinden seçilir. `IsConnected` = `On` ya da `Warning`. Mot
 **Eşzamanlılık ve iptal:** Tüm motor işlemleri `_gate` (`SemaphoreSlim(1)`) ile sıraya girer (`RunAsync`). Süren işlem
 `_operation` ile iptal edilebilir:
 
-- *Bağlantıyı kes*, *Geçici durdur* ve *Çıkış* (`StopAsync`) süren işlemi iptal eder, sırada bekleyenleri atlatır
+- *Bağlantıyı kes*, *Ara ver* ve *Çıkış* (`StopAsync`) süren işlemi iptal eder, sırada bekleyenleri atlatır
   (`_stopRequests`) ve sırası gelince durdurur. Bir dakikalık Otomatik bul beklenmez.
 - Bağlanırken ana düğme *İptal* olur ve durdurur. Otomatik bul iptal edilirse, öncesinde bağlıysa eski yöntemle
   yeniden bağlanılır.
@@ -427,7 +432,8 @@ görülen ağın yöntemi sayılır (`AdoptFirstNetwork`).
 
 **Otomatik bul** (karar mantığı `MethodFinder`): Bütün profilleri sırayla dener, en çok paketi açanı seçer, tamamı
 açılınca durur. Seçimi kaydeder; döngü tam başarı olmadan bittiyse motoru en iyi profille yeniden başlatır.
-Denenen her yöntem Ayarlar'da açılan ve açılmayan sitelerle listelenir (`Attempts`).
+Arama sürerken ana ekranda her yöntem küçük bir kapıdır (`Steps`). Denenen her yöntem Ayarlar > Bağlantı'da açılan ve
+açılmayan sitelerle listelenir (`Attempts`).
 
 - **Hiçbiri site açmadıysa mevcut yöntem korunur.** Eskiden listenin ilki (Standart) kaydediliyor, internet ya da
   motor sorununda çalışan yöntem kayboluyordu.
@@ -488,9 +494,10 @@ onu eski anlamına göre dönüştürür.
 
 ### Arayüzde
 
-- **Ana sayfa** açık siteleri test sonuçlarıyla gösterir. **Siteler** sekmesinde açık siteler ve açılabilecek hazır
-  siteler tek listededir; hepsi anahtarla açılıp kapatılır. Eklenen site ayrıca silinebilir ve *Geri al* ile döner.
-- Üstteki kutu hem arar hem ekler. Birden fazla adres yapıştırılabilir (`SiteInput`: boşluk, virgül, satır;
+- **Ana ekran** en son eklenenler önde olmak üzere üç açık siteyi gösterir (`HomePacks`); hepsi *Bütün siteler* ile açılan
+  **Siteler** sayfasındadır. Hepsi anahtarla açılıp kapatılır. Eklenen site ayrıca silinebilir ve *Geri al* ile döner.
+- Ekleme formu (`AddSiteForm`) hem *Site ekle* kutusunda hem Siteler sayfasındadır; aynı zamanda arar. Hazır bir sitenin
+  adı ya da adresi yazılırsa özel site oluşmaz, hazır paket açılır (`PickSite`). Birden fazla adres yapıştırılabilir (`SiteInput`: boşluk, virgül, satır;
   `https://www.X.com/yol` → `x.com`). Toplu ekleme tek yeniden bağlanma yapar.
 - Tek site eklenince ve bağlıysa `SiteScanner` sitenin HTML'indeki mutlak URL'lerden kayıtlı alan adlarını çıkarır (en
   fazla 30), DNS'te çözülen ama HTTPS bağlantısı kurulamayanları önerir. "Herkese öner" GitHub'da doldurulmuş form açar.
@@ -509,12 +516,12 @@ onu eski anlamına göre dönüştürür.
    sürüm okunur. İndirme ve `.sha256` adresleri `releases/download/<etiket>/` kalıbından üretilir
    (`ParseLatestRedirect`). Bu yolda GitHub'ın `digest` alanı olmadığı için `.sha256` dosyası şarttır; CI her
    sürümde yükler.
-2. **Ne zaman:** Açılıştan 15 sn sonra ve 6 saatte bir arka planda; ayrıca başlığın sağ üstündeki durum
-   düğmesiyle elle.
+2. **Ne zaman:** Açılıştan 15 sn sonra ve 6 saatte bir arka planda; ayrıca Ayarlar > Genel'deki
+   *Denetle* düğmesiyle elle.
 3. **Kullanıcıya sorma kuralı:**
    - Elle denetim **asla indirmez**. "vX mevcut" bandı çıkar: *Şimdi yükle* / *Sonra* / *Neler yeni?*.
      "Sonra" denirse tepsi menüsünde "vX güncellemesini yükle" kalır.
-   - Arka plan denetimi: "Otomatik güncelle" açıksa sessizce indirir ve "kurulmaya hazır" der. Kurulum bir
+   - Arka plan denetimi: "Güncellemeleri indir" açıksa sessizce indirir ve "kurulmaya hazır" der. Kurulum bir
      sonraki açılışta ya da kullanıcı "Şimdi kur" deyince yapılır. Kapalıysa yalnızca haber verir.
    - Uygulama hiçbir zaman kullanıcı bir şey yapmadan çalışırken yeniden başlamaz (Discord görüşmesi kopmasın).
 4. **İndirme:** `updates\EngelsizDPI-X.Y.Z.exe.part`'a akış hâlinde yazılır, hash doğrulanır.
@@ -552,10 +559,17 @@ sayı, üst üste sağlıklı bitmeyen açılışları gösterir.
 
 ## 11. Arayüz
 
-- **Tek pencere** (`MainWindow`), genişlik ~460. Kapatma düğmesi pencereyi gizler (`AllowClose` false); çıkış
+- **Tek pencere** (`MainWindow`), 420 birim genişlik; yalnızca yüksekliği değiştirilebilir. Başlık çubuğu bizimdir
+  (`ExtendClientAreaToDecorationsHint`; sürüklenen alan `ElementRole="TitleBar"`, düğmeler `User`). Kapatma düğmesi pencereyi gizler (`AllowClose` false); çıkış
   tepsi menüsünden yapılır (`ShutdownMode.OnExplicitShutdown`). Windows kapanırken pencere kapanışı engellemez.
-- **Üç sekme:** *Ana sayfa* (büyük logo = durum, ana düğme, geçici durdurma, hata kartı, siteler), *Siteler*,
-  *Ayarlar* (Genel, Yardım, Gelişmiş). Bilgi, güncelleme ve çakışma bantları her sekmede üstte görünür.
+- **Ana ekran hep görünür:** kapı sahnesi, durum, ana düğme, bantlar (hata, çakışma, bilgi, güncelleme) ve siteler.
+  *Ayarlar* ya da *Bütün siteler* pencereyi 940'a genişletir ve sağda **yan paneli** açar (`PanelPage`: Siteler, Genel,
+  Bağlantı, Yedekleme, Yardım). Aynı düğme ya da Esc kapatır; geri düğmesi yoktur. Ekranın sağında yer yoksa pencere sola
+  kayar ve kapanınca yerine döner. Sütun genişlikleri sabittir ki genişlerken ana ekran titremesin.
+- **Kapı sahnesi** (`Views/DoorScene.cs`): durum göstergesi. Kapalı = kapı kapalı; bağlanıyor = aralanır, siteler denendikçe
+  çerçeve dolar; bağlı = kanatlar açılır, güneş doğar; kısmen açık = yarım açık; hata = kapanıp kısaca sallanır. Kare
+  yalnızca hareket varken çizilir (bağlanırken saniyede ~30); pencere gizliyken ve durum otururken işlemci harcanmaz.
+  Windows'ta "Animasyon efektleri" kapalıysa animasyon oynatılmaz (`Motion`).
 - **Hatalar** (`ErrorHelp`): ekranda tek cümle; adımlar ve hata kodu "Ne yapmalıyım?" ile açılır.
 - **Sorunu bul** (`Diagnosis`): internet, DNS, motor, çakışan program ve siteleri ölçer, hiçbir şeyi değiştirmez.
 - **Ayar yedeği** (`SettingsBackup`): geri yüklenen dosya doğrulanır; geçersizse mevcut ayarlar değişmez. Yöntem başka
@@ -566,35 +580,37 @@ sayı, üst üste sağlıklı bitmeyen açılışları gösterir.
   **adları değil sayısı** yazılır ve yollardaki Windows kullanıcı adı silinir. Günlük dosyası otomatik eklenmez;
   form, kullanıcının isterse sürükleyip bırakabileceğini (ve içinde site adları olduğunu) söyler. Kullanıcı
   göndermeden önce her şeyi görür.
-- **Logo** ("gece kapısı", `Views/LogoMark.cs`): lacivert karo, kırık beyaz zemin çizgisi, kapı. Karo ve zemin hep
-  aynıdır, durum **yalnızca kapının renginden** okunur (bağlı kiremit, bağlanıyor mavi, kısmen açık/hata kırmızı,
-  kapalı gri; `Logo*Brush`). Bağlanırken ışık kapının içinden geçer, bağlanınca kapı çizilir, hatada kısaca sallanır.
-  Windows'ta "Animasyon efektleri" kapalıysa animasyon oynatılmaz; pencere gizliyken ve durum otururken kare çizilmez.
+- **Logo** (`Views/LogoMark.cs`): mürdüm karo, kırık beyaz zemin çizgisi, kapı. Karo ve zemin hep aynıdır, durum
+  **yalnızca kapının renginden** okunur (bağlı turuncu, bağlanıyor sarı, kısmen açık/hata kırmızı, kapalı gri; `Logo*Brush`).
 - **İkonlar aynı çizimden üretilir:** ekran görüntüsü aracı `ikon-*.png` ve `logo.png` kaydeder; `Assets/app.ico`
   (16–256 px) ve `docs/images/logo.png` bunlardan yapılır. Logo değişirse ikisi de yenilenmeli.
-- **Tepsi:** logo, kapının rengi durumu gösterir. Menü: Göster, Bağlan/Bağlantıyı kes, Geçici durdur, Şimdi test et,
+- **Tepsi:** logo, kapının rengi durumu gösterir. Menü: Göster, Bağlan/Bağlantıyı kes, Ara ver, Şimdi test et,
   Yöntem (+ Otomatik bul), güncelleme (varsa), Çıkış.
 - **Tema:** `App.axaml` → `ThemeDictionaries` (Dark/Light). Pencerede sabit renk yoktur; her şey
   `DynamicResource` ile gelir. Sistem / Açık / Koyu seçimi `AppTheme.Apply`.
 
 | Anahtar | Koyu | Açık |
 |---|---|---|
-| Zemin `BgBrush` | `#0F1624` | `#F7F4EF` |
-| Kart `CardBrush` | `#172032` | `#FFFDFA` |
-| Vurgu / bağlı `AccentBrush` | `#E86F3A` (kiremit) | `#C24E1C` |
-| Bağlanıyor `BusyBrush` | `#9CC3F0` | `#2F6FB5` |
-| Hata `ErrorBrush` | `#EF6B85` | `#BF3651` |
-| Pasif metin `MutedBrush` | `#93A0B8` | `#6E665C` |
+| Zemin `BgBrush` | `#1D1220` | `#FFF7F0` |
+| Kart `CardBrush` | `#2D1D31` | `#FFFFFF` |
+| Vurgu / bağlı `AccentBrush` | `#FF9D6C` | `#C24A22` |
+| Bağlanıyor `BusyBrush` | `#F3C98B` | `#A8690F` |
+| Hata `ErrorBrush` | `#FF7D8A` | `#B3264A` |
+| Pasif metin `MutedBrush` | `#C4ABBA` | `#7A5F6D` |
 
-**Tasarım kuralları:** Kiremit yalnızca ana düğmede ve "Bağlı" durumunda; anahtarlar, bağlantılar ve odak çizgileri
-nötr. Vurgulu düğme sınıfı `primary`'dir; `accent` adına Fluent teması kendi rengini verir. Yeşil yok (proje sahibi "yapay/AI duruyor" buluyor), neon ve parıltı yok, Windows 11
-Ayarlar sadeliği. Tüm metinler Türkçe.
+Sahnenin renkleri `Scene*` anahtarlarındadır; `On` ile bitenler bağlıyken kullanılır.
+
+**Tasarım kuralları:** Palet "Gün batımı". Vurgu ana düğmede, *Site ekle*'de, açık anahtarlarda, seçili sayfada ve "Açık"
+yazısında; bir ekranda tek dolu vurgu düğmesi olur. Köşeler yuvarlak, düğmeler hap biçiminde. Vurgulu düğme sınıfı
+`primary`'dir; `accent` adına Fluent teması kendi rengini verir. Yeşil yok (proje sahibi "yapay/AI duruyor" buluyor), neon
+ve parıltı yok. Alttan açılan pencere, geri düğmesi gibi telefon kalıpları yok. Tüm metinler Türkçe.
 
 - **Linkler** `Shell.OpenUrl` ile `explorer.exe` üzerinden açılır. Uygulama yönetici olduğu için doğrudan
   başlatılan tarayıcı da yönetici olurdu. Günlük Notepad ile açılır.
 - **Ekran görüntüsü aracı** (`tools/Screenshot`): Avalonia Headless ile pencereyi farklı durumlarda, iki
   temada da, ve tepsi ikonlarını PNG olarak kaydeder. Motor
-  çalıştırılmaz, yönetici gerekmez. Arayüz değişikliğinden sonra mutlaka çalıştırıp bakın.
+  çalıştırılmaz, yönetici gerekmez. Arayüz değişikliğinden sonra mutlaka çalıştırıp bakın. İkinci değer `koyu` ya da `acik`
+  verilirse yalnızca o tema çekilir. Başlık çubuğu ve genişleme burada görünmez; gerçek pencerede denenmeli.
 - **README görselleri** (`docs/images/ekran-*.png`) aynı araçtaki `readme-*` görüntüleridir; sürüm
   yazısı için araç `-p:Version=X.Y.Z` ile çalıştırılır. Arayüz belirgin değişirse yenilenmeli.
 

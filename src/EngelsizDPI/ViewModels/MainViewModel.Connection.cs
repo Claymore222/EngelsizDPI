@@ -46,6 +46,15 @@ public sealed partial class MainViewModel
     [ObservableProperty] private string? _lastTestText;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanTest))] private bool _isSearching;
 
+    /// <summary>Bağlanmanın ne kadarı bitti (0–1); kapının çerçevesi bununla dolar.</summary>
+    [ObservableProperty] private double _progress;
+
+    /// <summary>"Kısmen açık" iken açılan en az bir site var mı? Kapı buna göre yarım açık ya da kapalı görünür.</summary>
+    [ObservableProperty] private bool _someOpen;
+
+    /// <summary>Otomatik bul sürerken ekranda duran küçük kapılar; her yöntem için bir tane.</summary>
+    public IReadOnlyList<MethodStep> Steps { get; } = Core.Profiles.All.Select(p => new MethodStep(p.Name)).ToList();
+
     /// <summary>Son Otomatik bul'da denenen yöntemler.</summary>
     public ObservableCollection<MethodAttempt> Attempts { get; } = [];
     public bool HasAttempts => Attempts.Count > 0;
@@ -155,7 +164,7 @@ public sealed partial class MainViewModel
     {
         var m = int.Parse(minutes);
         _pausedUntil = m == 0 ? DateTime.MaxValue : _services.UtcNow.AddMinutes(m);
-        SetState(ConnectionState.Paused, "Durduruldu", PausedText(_services.UtcNow));
+        SetState(ConnectionState.Paused, "Ara verildi", PausedText(_services.UtcNow));
         Log.Write(m == 0 ? "Kullanıcı durdurdu" : $"Kullanıcı {m} dakika durdurdu");
     });
 
@@ -207,7 +216,7 @@ public sealed partial class MainViewModel
     private void ShowConnecting(string detail)
     {
         IsBusy = true;
-        SetState(ConnectionState.Busy, "Bağlanıyor", detail);
+        SetState(ConnectionState.Busy, IsSearching ? "Çözüm aranıyor" : "Bağlanıyor", detail);
     }
 
     /// <summary>Motoru verilen yöntemle başlatır ve siteleri test eder; açılan site sayısını, motor başlatılamadıysa -1 döner.</summary>
@@ -218,11 +227,12 @@ public sealed partial class MainViewModel
         {
             await StopCoreAsync();
             IsBusy = false;
-            StatusDetail = "Bağlanmak için Siteler'den en az bir site açın";
+            StatusDetail = "Önce açmak istediğiniz bir site ekleyin";
             return 0;
         }
 
-        ShowConnecting(busyText ?? $"{profile.Name} yöntemi başlatılıyor");
+        ShowConnecting(busyText ?? "Kapı aralanıyor");
+        Progress = 0.1;
         foreach (var p in Packs) p.Status = p.Enabled ? PackStatus.Testing : PackStatus.None;
 
         try
@@ -233,7 +243,8 @@ public sealed partial class MainViewModel
             _activeDns = dns;
             await _services.ApplyPinsAsync(_settings.BuildPinList(SitePacks.All), ct);
 
-            if (busyText is null) StatusDetail = "Siteler test ediliyor";
+            if (busyText is null) StatusDetail = "Siteler deneniyor";
+            Progress = 0.25;
             await MeasureAsync(ActivePacks(), ct);
             Log.Write($"Test ({profile.Name}): " + string.Join(", ", ActivePacks().Select(p => $"{p.LogName}={(p.IsOpen ? "açık" : "kapalı")}")));
 
@@ -291,13 +302,19 @@ public sealed partial class MainViewModel
 
     private async Task MeasureAsync(List<PackItem> packs, CancellationToken ct)
     {
-        var results = await _services.TestAsync(packs.Select(p => p.Pack), ct);
+        var results = await _services.TestAsync(packs.Select(p => p.Pack), ct, (pack, result) =>
+        {
+            // İptal edilen testin geç kalan sonucu kapanmış bağlantının satırlarına yazılmasın.
+            if (ct.IsCancellationRequested) return;
+            Show(pack.Id, result);
+            if (StateBusy) Progress += 0.75 / packs.Count;
+        });
         // Test sürerken site listesi arka planda yenilenmiş ve satırlar değişmiş olabilir; sonuç kimliğe göre yazılır.
-        var byId = results.ToDictionary(r => r.Key.Id, r => r.Value);
-        foreach (var p in ActivePacks())
-            if (byId.TryGetValue(p.Pack.Id, out var result)) p.SetResult(result);
+        foreach (var (pack, result) in results) Show(pack.Id, result);
         _lastTestAt = _services.UtcNow;
         LastTestText = "Son test: az önce";
+
+        void Show(string id, SiteResult result) => ActivePacks().FirstOrDefault(p => p.Pack.Id == id)?.SetResult(result);
     }
 
     /// <summary>Site durumlarını ana duruma yansıtır; açık site sayısını döner.</summary>
@@ -313,6 +330,7 @@ public sealed partial class MainViewModel
         }
 
         var allClosed = closed.Count == active.Count;
+        SomeOpen = !allClosed;
         SetState(ConnectionState.Warning, allClosed ? "Siteler açılmıyor" : "Kısmen açık",
             allClosed ? "Bağlantı çalışıyor ama hiçbir site yanıt vermedi" : $"{active.Count} sitenin {active.Count - closed.Count} tanesi açık",
             ErrorHelp.SitesClosed(closed.Select(p => p.Name).ToList(),
@@ -408,11 +426,14 @@ public sealed partial class MainViewModel
         }
 
         IsSearching = true;
+        foreach (var step in Steps) (step.Trying, step.Tried) = (false, false);
         try
         {
             var result = await MethodFinder.FindAsync(Profiles, current, siteCount, async i =>
             {
-                var score = await ConnectCoreAsync(Profiles[i], ct, $"{Profiles[i].Name} deneniyor ({i + 1}/{Profiles.Count})");
+                // Yöntemler baştan sırayla denenir: öncekiler bitmiştir.
+                for (var s = 0; s < Steps.Count; s++) (Steps[s].Trying, Steps[s].Tried) = (s == i, s < i);
+                var score = await ConnectCoreAsync(Profiles[i], ct, $"{Profiles[i].Name} yöntemi deneniyor");
                 if (score >= 0) Attempts.Add(DescribeAttempt(Profiles[i]));
                 return score;
             });

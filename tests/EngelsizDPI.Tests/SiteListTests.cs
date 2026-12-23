@@ -17,7 +17,7 @@ public sealed class SiteListTests
         var r = SiteInput.Parse("https://www.reddit.com/r/x, ornek.com\nornek.com;  a.b.org\t!!!");
         Assert.Equal(["reddit.com", "ornek.com", "a.b.org"], r.Domains);
         Assert.Equal(["!!!"], r.Invalid);
-        Assert.Equal("a.com b.com", SitesView.OneLine("a.com\r\nb.com\n"));
+        Assert.Equal("a.com b.com", AddSiteForm.OneLine("a.com\r\nb.com\n"));
     }
 
     [Fact]
@@ -131,5 +131,64 @@ public sealed class SiteListTests
         vm.UndoRemoveCommand.Execute(null);
         Assert.False(vm.Packs.Single(p => p.IsCustom).Enabled);
         Assert.Single(_engine.Starts);
+    }
+
+    [Fact]
+    public async Task New_site_comes_first_on_home_and_the_list_stays_short()
+    {
+        _settings.CustomDomains.AddRange(["eski1.com", "eski2.com"]);
+        var vm = Create();
+        Assert.Equal("eski2.com", vm.HomePacks[0].Name); // Yeniden açılışta da en son eklenen önde.
+        vm.SiteQuery = "yeni.com";
+        await vm.AddSitesCommand.ExecuteAsync(null);
+        Assert.Equal("yeni.com", vm.HomePacks[0].Name);
+        Assert.Equal(3, vm.HomePacks.Count);
+        Assert.Equal("yeni.com eklendi, Bağlan'a basınca açılacak", vm.StatusDetail);
+
+        var ready = vm.ReadySites[0];
+        vm.PickSiteCommand.Execute(ready);
+        Assert.Same(ready, vm.HomePacks[0]);
+    }
+
+    [Theory]
+    [InlineData("wattp")] // Tek eşleşme: adının yazılması yeter.
+    [InlineData("https://www.wattpad.com/story/1")] // Adres hazır pakete ait: ayrı bir özel site oluşmaz.
+    public async Task Ready_site_is_picked_by_name_or_address(string typed)
+    {
+        var vm = Create();
+        vm.SiteQuery = typed;
+        await vm.AddSitesCommand.ExecuteAsync(null);
+        Assert.True(vm.Packs.Single(p => p.Pack.Id == "wattpad").Enabled);
+        Assert.Empty(_settings.CustomDomains);
+        Assert.False(vm.AddFailed);
+    }
+
+    [Fact]
+    public async Task Add_box_tells_what_will_happen()
+    {
+        var vm = Create();
+        vm.SiteQuery = "https://ornek.com/x";
+        Assert.Equal("ornek.com eklenecek", vm.AddHint);
+        Assert.False(vm.HasChips);
+        vm.SiteQuery = "";
+        Assert.True(vm.HasChips);
+        await vm.AddSitesCommand.ExecuteAsync(null);
+        Assert.Equal("Önce sitenin adresini yazın", vm.AddHint);
+        vm.ResetAddForm();
+        Assert.False(vm.AddFailed);
+    }
+
+    [Fact]
+    public void Leftover_text_does_not_hide_sites_on_another_page()
+    {
+        var vm = Create();
+        vm.OpenPageCommand.Execute("Sites");
+        vm.SiteQuery = "yokboylebirsite";
+        vm.TogglePanelCommand.Execute(null);
+        Assert.False(vm.PanelOpen);
+        Assert.True(vm.OnSites); // Kapanırken içi boşalmaz.
+        Assert.True(vm.HasOpenSites);
+        vm.TogglePanelCommand.Execute(null);
+        Assert.True(vm.OnGeneral);
     }
 }

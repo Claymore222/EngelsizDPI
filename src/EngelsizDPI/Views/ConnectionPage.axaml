@@ -1,0 +1,91 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EngelsizDPI.ViewModels"
+             xmlns:v="using:EngelsizDPI.Views"
+             xmlns:core="using:EngelsizDPI.Core"
+             x:Class="EngelsizDPI.Views.ConnectionPage"
+             x:DataType="vm:MainViewModel">
+  <StackPanel>
+    <TextBlock Classes="page" Text="Bağlantı" />
+    <Border Classes="card"><StackPanel>
+      <Border Classes="row last" MinHeight="60">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center" Margin="0,9,12,9">
+            <TextBlock Text="Hangi yöntemi seçeyim?" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Hepsini deneyip en iyisini seçer" IsVisible="{Binding !IsSearching}" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding StatusDetail}" IsVisible="{Binding IsSearching}" />
+          </StackPanel>
+          <Button Grid.Column="1" Classes="plain primary" Content="Otomatik bul" Command="{Binding AutoFindCommand}" IsVisible="{Binding !IsSearching}" IsEnabled="{Binding !IsBusy}" />
+          <Button Grid.Column="1" Classes="plain" Content="İptal" Command="{Binding ToggleCommand}" IsVisible="{Binding IsSearching}" />
+        </Grid>
+      </Border>
+      <!-- Otomatik bul'un denedikleri -->
+      <ItemsControl ItemsSource="{Binding Attempts}" IsVisible="{Binding HasAttempts}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:MethodAttempt">
+            <Border BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,1,0,0" Padding="14,8">
+              <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="{Binding Name}" FontSize="13" />
+                  <TextBlock Classes="packstatus open" Text="Seçildi" FontSize="12" VerticalAlignment="Center" IsVisible="{Binding Chosen}" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="{Binding Score}" FontSize="13" />
+                <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Classes="muted" Text="{Binding Sites}" TextWrapping="Wrap" />
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel></Border>
+
+    <TextBlock Classes="section" Text="Yöntem" />
+    <Border Classes="card">
+      <!-- AlwaysSelected: Ctrl ile basılınca seçim kalkıp yöntemsiz kalınmasın. -->
+      <ListBox Classes="choices" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" SelectionMode="AlwaysSelected"
+               IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="Bağlantı yöntemi" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="core:BypassProfile">
+            <Border Classes="row" MinHeight="46">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <Border Classes="radio" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding Name}" Margin="12,0" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Description}" VerticalAlignment="Center" />
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Border>
+
+    <TextBlock Classes="section" Text="Diğer" />
+    <Border Classes="card"><StackPanel>
+      <Border Classes="row" MinHeight="60">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center" Margin="0,9,12,9">
+            <TextBlock Text="Güvenli DNS" TextWrapping="Wrap" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Site adreslerini operatör yerine Yandex ya da AdGuard söyler" />
+          </StackPanel>
+          <ToggleButton Grid.Column="1" IsChecked="{Binding DnsRedirect}" AutomationProperties.Name="Güvenli DNS" />
+        </Grid>
+      </Border>
+      <Border Classes="row" MinHeight="60">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center" Margin="0,9,12,9">
+            <TextBlock Text="Her internet için ayrı yöntem" TextWrapping="Wrap" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Ev ve telefon interneti ayrı hatırlanır" />
+          </StackPanel>
+          <ToggleButton Grid.Column="1" IsChecked="{Binding RememberNetworks}" AutomationProperties.Name="Her internet için ayrı yöntem" />
+        </Grid>
+      </Border>
+      <Border Classes="row last" MinHeight="60">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center" Margin="0,9,12,9">
+            <TextBlock Text="Bütün sitelere uygula" TextWrapping="Wrap" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Yalnızca listenizdekilere değil hepsine. Bazı siteler bozulabilir" />
+          </StackPanel>
+          <ToggleButton Grid.Column="1" IsChecked="{Binding AllSites}" AutomationProperties.Name="Bütün sitelere uygula" />
+        </Grid>
+      </Border>
+    </StackPanel></Border>
+  </StackPanel>
+</UserControl>

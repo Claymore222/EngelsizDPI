@@ -6,73 +6,46 @@
         x:DataType="vm:MainViewModel"
         Title="EngelsizDPI"
         Icon="/Assets/app.ico"
-        Width="460" Height="760" MinWidth="400" MinHeight="560"
-        WindowStartupLocation="CenterScreen"
+        Width="420" Height="680" MinWidth="420" MaxWidth="420" MinHeight="460"
+        CanMaximize="False" WindowStartupLocation="CenterScreen"
+        ExtendClientAreaToDecorationsHint="True" WindowDecorations="BorderOnly"
+        FontSize="14"
         Background="{DynamicResource BgBrush}"
         Foreground="{DynamicResource TextBrush}">
-  <Panel>
-    <v:OnboardingView IsVisible="{Binding IsOnboarding}" />
+  <!-- Sütunlar sabit genişliktedir: panel açılırken ana ekran yerinden oynamaz. -->
+  <Panel ClipToBounds="True">
+    <Panel Width="420" HorizontalAlignment="Left">
+      <v:HomeView Name="Home" IsVisible="{Binding !IsOnboarding}" />
+      <v:OnboardingView IsVisible="{Binding IsOnboarding}" />
+    </Panel>
+    <Canvas>
+      <v:PanelView Name="Side" Canvas.Left="420" Width="520" Height="{Binding $parent[Canvas].Bounds.Height}" IsVisible="False" />
+    </Canvas>
 
-    <Grid RowDefinitions="Auto,*" IsVisible="{Binding !IsOnboarding}">
-      <!-- Başlık ve sekmeler kaydırılınca da görünür. -->
-      <StackPanel Margin="20,18,20,0">
-        <Grid ColumnDefinitions="Auto,*,Auto">
-          <v:LogoMark Width="28" Height="28" State="On" />
-          <TextBlock Grid.Column="1" Text="EngelsizDPI" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0" />
-          <!-- Güncelleme durumu: tıklayınca denetler; yeni sürüm varsa belirginleşir ve bandı geri getirir. -->
-          <Button Grid.Column="2" Classes="link" Classes.quiet="{Binding !Update.IsAvailable}" FontSize="12"
-                  VerticalAlignment="Center" Content="{Binding Update.StatusText}" Command="{Binding Update.CheckCommand}"
-                  IsVisible="{Binding Update.CanCheck}" ToolTip.Tip="Güncellemeleri denetle" />
-        </Grid>
-        <Border Classes="segments" Margin="0,16,0,0">
-          <UniformGrid Columns="3">
-            <Button Classes="segment" Classes.selected="{Binding OnHome}" Content="Ana sayfa" Command="{Binding SelectTabCommand}" CommandParameter="0" />
-            <Button Classes="segment" Classes.selected="{Binding OnSites}" Content="Siteler" Command="{Binding SelectTabCommand}" CommandParameter="1" />
-            <Button Classes="segment" Classes.selected="{Binding OnSettings}" Content="Ayarlar" Command="{Binding SelectTabCommand}" CommandParameter="2" />
-          </UniformGrid>
-        </Border>
+    <!-- Başlık çubuğu -->
+    <Panel Height="38" VerticalAlignment="Top">
+      <Border Name="TitleBack" Width="420" HorizontalAlignment="Left" Background="{DynamicResource BgBrush}" Opacity="0">
+        <Border.Transitions><Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.15" /></Transitions></Border.Transitions>
+      </Border>
+      <Border Background="Transparent" WindowDecorationProperties.ElementRole="TitleBar" />
+      <TextBlock Text="EngelsizDPI" FontSize="13" FontWeight="SemiBold" Margin="16,0" VerticalAlignment="Center" HorizontalAlignment="Left" IsHitTestVisible="False" />
+      <Panel Width="420" HorizontalAlignment="Left">
+        <Button Classes="title" Classes.selected="{Binding PanelOpen}" Margin="0,0,92,0" HorizontalAlignment="Right" VerticalAlignment="Center"
+                WindowDecorationProperties.ElementRole="User" Command="{Binding TogglePanelCommand}" AutomationProperties.Name="Ayarlar" IsVisible="{Binding !IsOnboarding}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Width="16" Height="16" Data="{DynamicResource TuneIcon}" />
+            <TextBlock Text="Ayarlar" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </Panel>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" WindowDecorationProperties.ElementRole="User">
+        <Button Classes="caption" Click="OnMinimize" ToolTip.Tip="Küçült" AutomationProperties.Name="Küçült" WindowDecorationProperties.ElementRole="User">
+          <PathIcon Width="14" Height="14" Data="{DynamicResource MinimizeIcon}" />
+        </Button>
+        <Button Classes="caption close" Click="OnClose" ToolTip.Tip="Kapat" AutomationProperties.Name="Kapat" WindowDecorationProperties.ElementRole="User">
+          <PathIcon Width="14" Height="14" Data="{DynamicResource CloseIcon}" />
+        </Button>
       </StackPanel>
-
-      <ScrollViewer Name="Scroller" Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="20,0,20,20">
-          <!-- Bilgi bantları -->
-          <Border Classes="card" Margin="0,16,0,0" Padding="14,10" IsVisible="{Binding HasNotice}">
-            <Grid ColumnDefinitions="Auto,*,Auto">
-              <PathIcon Width="16" Height="16" Foreground="{DynamicResource MutedBrush}" Data="{DynamicResource CheckIcon}" VerticalAlignment="Top" Margin="0,1,10,0" />
-              <TextBlock Grid.Column="1" Text="{Binding Notice}" TextWrapping="Wrap" FontSize="12" VerticalAlignment="Center" />
-              <Button Grid.Column="2" Classes="link quiet" Margin="8,0,0,0" Content="Tamam" Command="{Binding DismissNoticeCommand}" />
-            </Grid>
-          </Border>
-
-          <Border Classes="card" Margin="0,16,0,0" Padding="16,14" IsVisible="{Binding Update.ShowBanner}">
-            <StackPanel Spacing="10">
-              <StackPanel Spacing="3">
-                <TextBlock Text="{Binding Update.BannerText}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                <TextBlock Classes="muted" Text="{Binding Update.BannerDetail}" TextWrapping="Wrap" />
-              </StackPanel>
-              <ProgressBar IsVisible="{Binding Update.IsDownloading}" Value="{Binding Update.Progress}" Maximum="100"
-                           Height="3" MinHeight="3" Foreground="{DynamicResource BusyBrush}" />
-              <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding !Update.IsDownloading}">
-                <Button Classes="plain" Content="{Binding Update.PrimaryLabel}" Command="{Binding Update.UpdateNowCommand}" />
-                <Button Classes="link quiet" Content="Sonra" Command="{Binding Update.DismissCommand}" />
-                <Button Classes="link quiet" Content="Neler yeni?" Command="{Binding Update.OpenReleaseNotesCommand}" />
-              </StackPanel>
-            </StackPanel>
-          </Border>
-
-          <Border Margin="0,16,0,0" Padding="14,10" CornerRadius="8" BorderThickness="1"
-                  Background="{DynamicResource ErrorCardBrush}" BorderBrush="{DynamicResource ErrorCardBorderBrush}" IsVisible="{Binding HasConflict}">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Text="{Binding ConflictText}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource ErrorTextBrush}" VerticalAlignment="Center" />
-              <Button Grid.Column="1" Classes="plain" Margin="10,0,0,0" Content="Düzelt" Command="{Binding FixConflictsCommand}" />
-            </Grid>
-          </Border>
-
-          <v:HomeView IsVisible="{Binding OnHome}" />
-          <v:SitesView IsVisible="{Binding OnSites}" />
-          <v:SettingsView IsVisible="{Binding OnSettings}" />
-        </StackPanel>
-      </ScrollViewer>
-    </Grid>
+    </Panel>
   </Panel>
 </Window>

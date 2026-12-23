@@ -72,10 +72,18 @@ public static class ConnectivityTester
         return certificate ? SiteResult.BadCertificate : SiteResult.Failed;
     }
 
-    public static async Task<Dictionary<SitePack, SiteResult>> TestPacksAsync(IEnumerable<SitePack> packs, CancellationToken ct = default)
+    /// <summary>Siteleri aynı anda dener.</summary>
+    /// <param name="found">Her sitenin sonucu çıktıkça, çağıranın iş parçacığında çalışır.</param>
+    public static async Task<Dictionary<SitePack, SiteResult>> TestPacksAsync(
+        IEnumerable<SitePack> packs, Action<SitePack, SiteResult>? found = null, CancellationToken ct = default)
     {
         var list = packs.ToList();
-        var results = await Task.WhenAll(list.Select(p => ProbeAsync(p.TestUrl, ct)));
+        var results = await Task.WhenAll(list.Select(async pack =>
+        {
+            var result = await ProbeAsync(pack.TestUrl, ct);
+            found?.Invoke(pack, result);
+            return result;
+        }));
         return list.Zip(results).ToDictionary(x => x.First, x => x.Second);
     }
 }

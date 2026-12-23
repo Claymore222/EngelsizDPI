@@ -12,7 +12,7 @@ kodda bilinen ama henüz düzeltilmemiş zayıflıklardır. Her başlıkta hangi
 
 Kullanıcılar sorunu uygulamadaki **Sorun bildir** düğmesiyle gönderir. Issue'daki "Durum bilgisi" bloğunda
 sürüm, Windows, durum, yöntem, güvenli DNS durumu, hangi hazır paketin açılıp açılmadığı, son GoodbyeDPI çıktısı
-ve çakışma bulunur; operatör seçimi de formda zorunludur. Kullanıcıya önce Ayarlar > **Sorunu bul**'u çalıştırması
+ve çakışma bulunur; operatör seçimi de formda zorunludur. Kullanıcıya önce Ayarlar > Yardım > **Sorunu bul**'u çalıştırması
 söylenebilir; sonucu günlüğe `Sorunu bul:` satırı olarak da yazılır. Ardından ilk bakılacak yerler:
 
 | Araç | Ne söyler |
@@ -149,7 +149,7 @@ söylenebilir; sonucu günlüğe `Sorunu bul:` satırı olarak da yazılır. Ard
 - **Belirti:** Site açılıyor ama resimler, giriş ya da güncelleme çalışmıyor. Örnek: Discord yeni bir CDN alan
   adına geçti.
 - **Çözüm:** Tarayıcı geliştirici araçlarında (Ağ sekmesi) başarısız istekleri bulun ya da uygulamadaki
-  Siteler sekmesindeki taramayı kullanın. Alan adını `packs/packs.json`'daki paketin `domains` listesine
+  Siteler sayfasındaki taramayı kullanın. Alan adını `packs/packs.json`'daki paketin `domains` listesine
   ekleyin, `revision`'ı artırın ve push edin. Sürüm gerekmez.
 
 ### 2.5 Güvenli DNS sunucusu düştü ya da engellendi — *kendiliğinden idare ediliyor, v1.5.0'da yedek sunucu*
@@ -288,7 +288,7 @@ söylenebilir; sonucu günlüğe `Sorunu bul:` satırı olarak da yazılır. Ard
 ### 4.7 Yanlış yöntemle bağlanıyor — *olası*
 
 - Yöntem ağa göre hatırlanır (`settings.json` → `NetworkMethods`). Aynı ağda operatör değiştiyse *Otomatik bul* yeni
-  yöntemi kaydeder. Ayarlar > Gelişmiş > *Her ağ için ayrı yöntem* kapatılırsa tek yöntem kullanılır.
+  yöntemi kaydeder. Ayarlar > Bağlantı > *Her internet için ayrı yöntem* kapatılırsa tek yöntem kullanılır.
 
 ---
 
@@ -383,7 +383,7 @@ söylenebilir; sonucu günlüğe `Sorunu bul:` satırı olarak da yazılır. Ard
   (çıkış kodu 35). Zaman aşımı (28) olanları eklemeyin (bkz. 2.2).
 - Engelli olmayan site eklemeyin; kullanıcı kafası karışır. Örnek: `voanews.com` açık olduğu hâlde
   "Amerika'nın Sesi" paketi eklenmiş, kullanıcı itiraz edince kaldırılmıştı.
-- Yetişkin, arkadaşlık ve siyasi içerikli siteler hazır listeye konmaz; isteyen Siteler sekmesinden kendisi ekler.
+- Yetişkin, arkadaşlık ve siyasi içerikli siteler hazır listeye konmaz; isteyen Siteler sayfasından kendisi ekler.
 - Paket id'leri değiştirilmez: kullanıcı ayarlarında id ile saklanıyor.
 - Yeni paketler `"default": false` gelir. Yalnızca çok geniş kitleyi ilgilendirenler (Discord, Roblox) varsayılan
   açıktır.

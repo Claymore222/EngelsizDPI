@@ -153,6 +153,7 @@ public sealed partial class MainViewModel
         _loading = false;
         AppTheme.Apply(Theme);
         (UndoText, _removedDomain, LastAddedDomain, AddMessage) = (null, null, null, null);
+        ScanResults.Clear();
         RebuildPacks();
         SettingsMessage = "Ayarlar geri yüklendi.";
         SaveAndReconnect();
@@ -165,7 +166,7 @@ public sealed partial class MainViewModel
     private async Task DiagnoseAsync()
     {
         if (_engine is null || IsBusy) return;
-        SelectedTab = HomeTab;
+        Page = PanelPage.Help;
         IsDiagnosing = true;
         DiagnosisItems.Clear();
         try

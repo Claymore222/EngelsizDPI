@@ -5,106 +5,133 @@
              xmlns:core="using:EngelsizDPI.Core"
              x:Class="EngelsizDPI.Views.HomeView"
              x:DataType="vm:MainViewModel">
-  <StackPanel>
-    <!-- Durum -->
-    <StackPanel Margin="0,28,0,0" HorizontalAlignment="Center">
-      <v:LogoMark Width="96" Height="96" State="{Binding State}" Animated="True" HorizontalAlignment="Center" />
-      <TextBlock Text="{Binding StatusText}" FontSize="24" FontWeight="SemiBold" Margin="0,16,0,0" HorizontalAlignment="Center"
-                 Classes="statefg" Classes.on="{Binding StateOn}" Classes.busy="{Binding StateBusy}" Classes.error="{Binding StateError}"
-                 AutomationProperties.LiveSetting="Polite" />
-      <TextBlock Classes="muted" FontSize="13" Margin="0,4,0,0" Text="{Binding StatusDetail}" TextWrapping="Wrap"
-                 TextAlignment="Center" HorizontalAlignment="Center" />
-      <Button Classes="main plain" Classes.primary="{Binding TogglePrimary}" Margin="0,18,0,0" HorizontalAlignment="Center"
-              Content="{Binding ToggleLabel}" Command="{Binding ToggleCommand}" />
-      <Button Classes="link quiet" Margin="0,8,0,0" HorizontalAlignment="Center" Content="Geçici durdur" IsVisible="{Binding CanPause}">
-        <Button.Flyout>
-          <MenuFlyout Placement="Bottom">
-            <MenuItem Header="15 dakika" Command="{Binding PauseCommand}" CommandParameter="15" />
-            <MenuItem Header="1 saat" Command="{Binding PauseCommand}" CommandParameter="60" />
-            <MenuItem Header="Ben açana kadar" Command="{Binding PauseCommand}" CommandParameter="0" />
-          </MenuFlyout>
-        </Button.Flyout>
-      </Button>
-    </StackPanel>
+  <ScrollViewer Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel>
+      <Panel HorizontalAlignment="Left">
+        <v:DoorScene State="{Binding State}" SomeOpen="{Binding SomeOpen}" Progress="{Binding Progress}" />
+        <!-- Kapıya basmak büyük düğmeyle aynıdır. Klavyede ve ekran okuyucuda büyük düğme yeter. -->
+        <Button Width="156" Height="204" Margin="0,62,0,0" VerticalAlignment="Top" HorizontalAlignment="Center" CornerRadius="78,78,0,0"
+                Command="{Binding MainCommand}" Focusable="False" AutomationProperties.AccessibilityView="Raw" ToolTip.Tip="{Binding MainLabel}" />
+      </Panel>
 
-    <!-- Hata: kısa mesaj, istenirse adımlar -->
-    <Border Classes="errorcard" Margin="0,20,0,0" IsVisible="{Binding HasHelp}">
-      <StackPanel Spacing="8">
-        <TextBlock Text="{Binding Help.Title}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorTextBrush}" />
-        <StackPanel Spacing="6" IsVisible="{Binding ShowHelpSteps}">
-          <SelectableTextBlock Text="{Binding Help.StepsText}" TextWrapping="Wrap" FontSize="13" LineHeight="20" />
-          <SelectableTextBlock Classes="muted" Text="{Binding Help.Detail}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource MutedBrush}"
-                               IsVisible="{Binding Help.Detail, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        </StackPanel>
-        <WrapPanel Margin="-4,0,0,0">
-          <Button Classes="link" FontSize="13" Margin="0,0,12,0" Command="{Binding ToggleHelpStepsCommand}">
-            <Panel>
-              <TextBlock Text="Ne yapmalıyım?" IsVisible="{Binding !ShowHelpSteps}" />
-              <TextBlock Text="Adımları gizle" IsVisible="{Binding ShowHelpSteps}" />
-            </Panel>
+      <StackPanel Margin="16,0" HorizontalAlignment="Center">
+        <TextBlock Text="{Binding StatusText}" FontSize="25" FontWeight="SemiBold" Margin="0,-6,0,0" HorizontalAlignment="Center"
+                   AutomationProperties.LiveSetting="Polite" />
+        <TextBlock Foreground="{DynamicResource MutedBrush}" Text="{Binding StatusDetail}" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
+        <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center" Margin="0,14,0,0">
+          <!-- Otomatik bul: denenen yöntemler -->
+          <ItemsControl ItemsSource="{Binding Steps}" IsVisible="{Binding IsSearching}" Margin="0,0,4,0">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:MethodStep">
+                <Border Classes="step" Classes.trying="{Binding Trying}" Classes.tried="{Binding Tried}" ToolTip.Tip="{Binding Name}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button Name="MainButton" Classes="big" Classes.primary="{Binding TogglePrimary}" MinWidth="160" Content="{Binding MainLabel}" Command="{Binding MainCommand}" />
+          <Button Classes="big" Content="Bağlantıyı kes" Command="{Binding ToggleCommand}" IsVisible="{Binding ShowDisconnect}" />
+          <Button Classes="big" Padding="16,0,20,0" IsVisible="{Binding StateOn}" AutomationProperties.Name="Ara ver">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <PathIcon Width="16" Height="16" Data="{DynamicResource PauseIcon}" />
+              <TextBlock Text="Ara ver" FontSize="13" FontWeight="Medium" VerticalAlignment="Center" />
+            </StackPanel>
+            <Button.Flyout>
+              <MenuFlyout Placement="Bottom">
+                <MenuItem Header="15 dakika" Command="{Binding PauseCommand}" CommandParameter="15" />
+                <MenuItem Header="1 saat" Command="{Binding PauseCommand}" CommandParameter="60" />
+                <MenuItem Header="Ben açana kadar" Command="{Binding PauseCommand}" CommandParameter="0" />
+              </MenuFlyout>
+            </Button.Flyout>
           </Button>
-          <Button Classes="link" FontSize="13" Margin="0,0,12,0" Content="Otomatik bul" Command="{Binding AutoFindCommand}" IsVisible="{Binding StateWarning}" />
-          <Button Classes="link" FontSize="13" Content="Sorunu bul" Command="{Binding DiagnoseCommand}" />
-        </WrapPanel>
-      </StackPanel>
-    </Border>
-
-    <!-- Sorunu bul -->
-    <Border Classes="card" Margin="0,20,0,0" Padding="16,14" IsVisible="{Binding IsDiagnosing}">
-      <StackPanel Spacing="10">
-        <TextBlock Text="Kontrol ediliyor" />
-        <ProgressBar IsIndeterminate="True" Height="3" MinHeight="3" Foreground="{DynamicResource BusyBrush}" />
-      </StackPanel>
-    </Border>
-    <Border Classes="card" Margin="0,20,0,0" Padding="16,14" IsVisible="{Binding HasDiagnosis}">
-      <StackPanel Spacing="12">
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Text="{Binding DiagnosisSummary}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Classes="link quiet" Content="Kapat" FontSize="13" Command="{Binding CloseDiagnosisCommand}" />
-        </Grid>
-        <ItemsControl ItemsSource="{Binding DiagnosisItems}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="core:DiagnosisItem">
-              <StackPanel Margin="0,0,0,10" Spacing="1">
-                <TextBlock Text="{Binding Title}" FontSize="13" Classes="packstatus" Classes.blocked="{Binding IsProblem}" />
-                <TextBlock Classes="muted" Text="{Binding Text}" TextWrapping="Wrap" FontSize="13" />
-              </StackPanel>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
-    </Border>
-
-    <!-- Siteler -->
-    <Grid ColumnDefinitions="*,Auto" Margin="4,24,0,8">
-      <TextBlock Classes="muted" FontSize="13" VerticalAlignment="Center" Text="{Binding LastTestText, FallbackValue=Siteler, TargetNullValue=Siteler}" />
-      <Button Grid.Column="1" Classes="link" FontSize="13" Content="Şimdi test et" Command="{Binding TestAllCommand}" IsVisible="{Binding CanTest}" />
-    </Grid>
-    <Border Classes="card">
-      <StackPanel>
-        <StackPanel IsVisible="{Binding !HasSites}" Margin="16,14" Spacing="8">
-          <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" Text="Henüz açık site yok." />
-          <Button Classes="plain" Content="Site seç" Command="{Binding SelectTabCommand}" CommandParameter="1" />
         </StackPanel>
-        <ItemsControl Classes="rows" ItemsSource="{Binding VisiblePacks}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:PackItem">
-              <Border Classes="row">
-                <Grid ColumnDefinitions="Auto,*,Auto">
-                <Border Width="30" Height="30" CornerRadius="6" Background="{DynamicResource AvatarBrush}" VerticalAlignment="Center">
-                  <TextBlock Text="{Binding Initial}" FontWeight="SemiBold" FontSize="13"
-                             HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" />
-                </Border>
-                <TextBlock Grid.Column="1" Margin="12,0" VerticalAlignment="Center" Text="{Binding Name}" FontSize="14" TextTrimming="CharacterEllipsis" />
-                <TextBlock Grid.Column="2" VerticalAlignment="Center" FontSize="13"
-                           Classes="packstatus" Classes.open="{Binding IsOpen}" Classes.testing="{Binding IsTesting}" Classes.blocked="{Binding IsBlocked}"
-                           Text="{Binding Status, Converter={x:Static v:Converters.PackStatusText}}" />
-                </Grid>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
       </StackPanel>
-    </Border>
-  </StackPanel>
+
+      <StackPanel Margin="16,0,16,16">
+        <!-- Hata: kısa mesaj, istenirse adımlar -->
+        <Border Classes="errorcard" Margin="0,18,0,0" IsVisible="{Binding HasHelp}">
+          <StackPanel Spacing="8">
+            <TextBlock Text="{Binding Help.Title}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorTextBrush}" />
+            <StackPanel Spacing="6" IsVisible="{Binding ShowHelpSteps}">
+              <SelectableTextBlock Text="{Binding Help.StepsText}" TextWrapping="Wrap" FontSize="13" LineHeight="20" />
+              <SelectableTextBlock Text="{Binding Help.Detail}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource MutedBrush}"
+                                   IsVisible="{Binding Help.Detail, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </StackPanel>
+            <WrapPanel Margin="-4,0,0,0">
+              <Button Classes="link" FontWeight="SemiBold" Margin="0,0,12,0" Command="{Binding ToggleHelpStepsCommand}" AutomationProperties.Name="Ne yapmalıyım?">
+                <Panel>
+                  <TextBlock Text="Ne yapmalıyım?" IsVisible="{Binding !ShowHelpSteps}" />
+                  <TextBlock Text="Adımları gizle" IsVisible="{Binding ShowHelpSteps}" />
+                </Panel>
+              </Button>
+              <Button Classes="link quiet" Content="Sorunu bul" Command="{Binding DiagnoseCommand}" />
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="errorcard" Margin="0,18,0,0" IsVisible="{Binding HasConflict}">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="{Binding ConflictText}" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource ErrorTextBrush}" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="plain" Margin="10,0,0,0" Content="Düzelt" Command="{Binding FixConflictsCommand}" />
+          </Grid>
+        </Border>
+
+        <Border Classes="card" Margin="0,18,0,0" Padding="14,12" IsVisible="{Binding HasNotice}">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" FontSize="13" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="plain" Margin="10,0,0,0" Content="Tamam" Command="{Binding DismissNoticeCommand}" />
+          </Grid>
+        </Border>
+
+        <Border Classes="card" Margin="0,18,0,0" Padding="14,12" IsVisible="{Binding Update.ShowBanner}">
+          <StackPanel Spacing="10">
+            <StackPanel Spacing="3">
+              <TextBlock Text="{Binding Update.BannerText}" FontWeight="SemiBold" TextWrapping="Wrap" />
+              <TextBlock Classes="muted" Text="{Binding Update.BannerDetail}" TextWrapping="Wrap" />
+            </StackPanel>
+            <ProgressBar IsVisible="{Binding Update.IsDownloading}" Value="{Binding Update.Progress}" Maximum="100"
+                         Height="4" MinHeight="4" CornerRadius="2" Foreground="{DynamicResource BusyBrush}" Background="{DynamicResource LineBrush}" />
+            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding !Update.IsDownloading}">
+              <Button Classes="plain" Content="{Binding Update.PrimaryLabel}" Command="{Binding Update.UpdateNowCommand}" />
+              <Button Classes="link quiet" Content="Sonra" Command="{Binding Update.DismissCommand}" />
+              <Button Classes="link quiet" Content="Neler yeni?" Command="{Binding Update.OpenReleaseNotesCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <v:ScanResultCard Margin="0,18,0,0" IsVisible="{Binding ShowScanOnHome}" />
+
+        <!-- Sitelerim -->
+        <Grid ColumnDefinitions="*,Auto" Margin="4,18,2,8">
+          <TextBlock Text="Sitelerim" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <Button Name="AddButton" Grid.Column="1" Classes="outline" AutomationProperties.Name="Site ekle">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <PathIcon Width="16" Height="16" Data="{DynamicResource PlusIcon}" />
+              <TextBlock Text="Site ekle" VerticalAlignment="Center" />
+            </StackPanel>
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="addbox" VerticalOffset="6" Opened="OnAddOpened" Closed="OnAddClosed">
+                <v:AddSiteForm x:Name="AddForm" Width="322" ShowChips="True" Done="OnAdded" />
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+        </Grid>
+        <Border Classes="card">
+          <StackPanel>
+            <Border Classes="row" IsVisible="{Binding !HasSites}">
+              <TextBlock Classes="muted" FontSize="13" VerticalAlignment="Center" Text="Henüz site seçmediniz" />
+            </Border>
+            <ItemsControl ItemsSource="{Binding HomePacks}">
+              <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:PackItem"><v:SiteRow /></DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Classes="more" Command="{Binding OpenPageCommand}" CommandParameter="Sites" AutomationProperties.Name="{Binding AllSitesText}">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="{Binding AllSitesText}" VerticalAlignment="Center" />
+                <PathIcon Width="16" Height="16" Data="{DynamicResource ChevronIcon}" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
 </UserControl>

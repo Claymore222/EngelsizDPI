@@ -62,12 +62,14 @@ internal sealed class FakeServices : IConnectionServices
     public List<TimeSpan> Delays { get; } = [];
     public DateTime UtcNow { get; set; } = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
 
-    public async Task<Dictionary<SitePack, SiteResult>> TestAsync(IEnumerable<SitePack> packs, CancellationToken ct)
+    public async Task<Dictionary<SitePack, SiteResult>> TestAsync(IEnumerable<SitePack> packs, CancellationToken ct, Action<SitePack, SiteResult>? found = null)
     {
         Tests++;
         OnTest?.Invoke();
         if (HoldTests is { } hold) await hold.Task.WaitAsync(ct);
-        return packs.ToDictionary(p => p, Result);
+        var results = packs.ToDictionary(p => p, Result);
+        foreach (var (pack, result) in results) found?.Invoke(pack, result);
+        return results;
     }
 
     public Task<DnsServer?> FindDnsAsync(DnsServer? current, bool fresh, CancellationToken ct) =>

@@ -102,7 +102,7 @@ public partial class App : Application
         _toggleItem.Click += (_, _) => _vm.ToggleCommand.Execute(null);
 
         _testItem = new NativeMenuItem("Şimdi test et") { Command = _vm.TestAllCommand, IsEnabled = _vm.CanTest };
-        _pauseItem = new NativeMenuItem("Geçici durdur")
+        _pauseItem = new NativeMenuItem("Ara ver")
         {
             IsEnabled = _vm.CanPause,
             Menu =
@@ -268,7 +268,7 @@ public partial class App : Application
         // Tepsi küçük olduğu için çizgi pencere logosundakinden biraz kalın. Karo iki temada da aynı renktir.
         var bitmap = new RenderTargetBitmap(new PixelSize(size, size));
         using var ctx = bitmap.CreateDrawingContext();
-        LogoMark.Draw(ctx, new Size(size, size), state, thickness, null, key => (IBrush)Current!.FindResource(ThemeVariant.Dark, key)!);
+        LogoMark.Draw(ctx, new Size(size, size), state, thickness, key => (IBrush)Current!.FindResource(ThemeVariant.Dark, key)!);
         return bitmap;
     }
 }

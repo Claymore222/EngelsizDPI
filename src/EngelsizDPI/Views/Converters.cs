@@ -7,9 +7,9 @@ public static class Converters
 {
     public static readonly FuncValueConverter<PackStatus, string> PackStatusText = new(s => s switch
     {
-        PackStatus.Testing => "Test ediliyor",
+        PackStatus.Testing => "Deneniyor",
         PackStatus.Open => "Açık",
-        PackStatus.Blocked => "Açılmadı",
+        PackStatus.Blocked => "Açılmıyor",
         _ => "",
     });
 }

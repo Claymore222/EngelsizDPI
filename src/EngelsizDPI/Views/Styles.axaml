@@ -1,152 +1,280 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <!-- Ayarlar uygulaması tarzı kart ve satırlar -->
+  <!-- Kart ve satırlar -->
   <Style Selector="Border.card">
     <Setter Property="Background" Value="{DynamicResource CardBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="ClipToBounds" Value="True" />
   </Style>
   <Style Selector="Border.row">
-    <Setter Property="Padding" Value="16,0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="14,0" />
     <Setter Property="MinHeight" Value="52" />
     <Setter Property="BorderBrush" Value="{DynamicResource SeparatorBrush}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
   </Style>
-  <Style Selector="Border.row.last">
-    <Setter Property="BorderThickness" Value="0" />
+  <Style Selector="Border.row.last"><Setter Property="BorderThickness" Value="0" /></Style>
+  <Style Selector="Border.row.hover:pointerover"><Setter Property="Background" Value="{DynamicResource HoverBrush}" /></Style>
+  <!-- Az önce eklenen site bir kez parlar. -->
+  <Style Selector="Border.row.new">
+    <Style.Animations>
+      <Animation Duration="0:0:1.6">
+        <KeyFrame Cue="0%"><Setter Property="Background" Value="{DynamicResource AccentFlashBrush}" /></KeyFrame>
+        <KeyFrame Cue="50%"><Setter Property="Background" Value="{DynamicResource AccentFlashBrush}" /></KeyFrame>
+        <KeyFrame Cue="100%"><Setter Property="Background" Value="Transparent" /></KeyFrame>
+      </Animation>
+    </Style.Animations>
   </Style>
-  <Style Selector="TextBlock.section">
-    <Setter Property="FontSize" Value="13" />
-    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
-    <Setter Property="Margin" Value="4,20,0,8" />
-  </Style>
-  <Style Selector="TextBlock.muted">
-    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
-    <Setter Property="FontSize" Value="12" />
-  </Style>
-  <Style Selector="ToggleSwitch">
-    <!-- Boş içerik sütununun payı; anahtar kartın kenarına hizalansın. -->
-    <Setter Property="Margin" Value="0,0,-12,0" />
-    <Setter Property="OnContent" Value="" />
-    <Setter Property="OffContent" Value="" />
-    <Setter Property="MinWidth" Value="0" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
+  <!-- Son satırın altında çizgi olmasın -->
+  <Style Selector="ItemsControl.rows > ContentPresenter:nth-last-child(1) Border.row"><Setter Property="BorderThickness" Value="0" /></Style>
 
-  <!-- Metin gibi görünen bağlantı düğmesi -->
-  <Style Selector="Button.link">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Padding" Value="4,2" />
-    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-    <Setter Property="Cursor" Value="Hand" />
-  </Style>
-  <Style Selector="Button.link:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
-  </Style>
-  <Style Selector="Button.link:disabled /template/ ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource DimBrush}" />
-  </Style>
-  <Style Selector="Button.link.quiet">
-    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
-  </Style>
-  <Style Selector="Button.link.quiet:pointerover /template/ ContentPresenter">
-    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-  </Style>
-
-  <Style Selector="Button.plain">
-    <Setter Property="VerticalContentAlignment" Value="Center" />
-    <Setter Property="Background" Value="{DynamicResource CardBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="Padding" Value="14,6" />
-  </Style>
-
-  <Style Selector="TextBlock.packstatus.open"><Setter Property="Foreground" Value="{DynamicResource TextBrush}" /></Style>
-  <Style Selector="TextBlock.packstatus.testing"><Setter Property="Foreground" Value="{DynamicResource BusyBrush}" /></Style>
-  <Style Selector="TextBlock.packstatus.blocked"><Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" /></Style>
-  <Style Selector="TextBlock.packname"><Setter Property="Foreground" Value="{DynamicResource TextBrush}" /></Style>
-  <Style Selector="TextBlock.packname.off"><Setter Property="Foreground" Value="{DynamicResource MutedBrush}" /></Style>
-
-  <!-- Vurgu renkli tek düğme. Adı bilerek "accent" değil: Fluent teması o sınıfa kendi rengini verir. -->
-  <Style Selector="Button.primary">
-    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
-    <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="Padding" Value="14,6" />
-  </Style>
-  <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource AccentHoverBrush}" />
-    <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
-  </Style>
-  <!-- Bölümlü düğme: sekmeler ve tema seçimi -->
-  <Style Selector="Border.segments">
-    <Setter Property="Background" Value="{DynamicResource CardBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="8" />
-    <Setter Property="Padding" Value="3" />
-  </Style>
-  <Style Selector="Button.segment">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="Padding" Value="12,6" />
-    <Setter Property="FontSize" Value="13" />
-    <Setter Property="HorizontalAlignment" Value="Stretch" />
-    <Setter Property="HorizontalContentAlignment" Value="Center" />
-    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
-  </Style>
-  <Style Selector="Button.segment:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-  </Style>
-  <Style Selector="Button.segment.selected">
-    <Setter Property="Background" Value="{DynamicResource SegmentSelectedBrush}" />
-    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-  </Style>
-  <Style Selector="Button.segment.selected:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource SegmentSelectedBrush}" />
-    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-  </Style>
-
-  <!-- Ana düğme -->
-  <Style Selector="Button.main">
-    <Setter Property="MinWidth" Value="190" />
-    <Setter Property="MinHeight" Value="42" />
-    <Setter Property="CornerRadius" Value="8" />
-    <Setter Property="FontSize" Value="15" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="HorizontalContentAlignment" Value="Center" />
-    <Setter Property="VerticalContentAlignment" Value="Center" />
-  </Style>
-
-  <!-- Durum yazısı -->
-  <Style Selector="TextBlock.statefg">
-    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-    <Setter Property="Transitions">
-      <Transitions><BrushTransition Property="Foreground" Duration="0:0:0.25" /></Transitions>
-    </Setter>
-  </Style>
-  <Style Selector="TextBlock.statefg.on"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /></Style>
-  <Style Selector="TextBlock.statefg.busy"><Setter Property="Foreground" Value="{DynamicResource BusyBrush}" /></Style>
-  <Style Selector="TextBlock.statefg.error"><Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" /></Style>
   <Style Selector="Border.errorcard">
     <Setter Property="Background" Value="{DynamicResource ErrorCardBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource ErrorCardBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="8" />
-    <Setter Property="Padding" Value="16,12" />
+    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="Padding" Value="14,12" />
   </Style>
 
-  <!-- Son satırın altında çizgi olmasın -->
-  <Style Selector="ItemsControl.rows > ContentPresenter:nth-last-child(1) Border.row">
-    <Setter Property="BorderThickness" Value="0" />
+  <!-- Yazılar -->
+  <Style Selector="TextBlock.page">
+    <Setter Property="FontSize" Value="20" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Margin" Value="0,0,0,14" />
+  </Style>
+  <Style Selector="TextBlock.section">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+    <Setter Property="Margin" Value="2,18,0,8" />
+  </Style>
+  <Style Selector="TextBlock.muted">
+    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="LineHeight" Value="17" />
+  </Style>
+  <Style Selector="TextBlock.packstatus.open">
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.packstatus.testing"><Setter Property="Foreground" Value="{DynamicResource BusyBrush}" /></Style>
+  <Style Selector="TextBlock.packstatus.blocked">
+    <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
+  <!-- Düğmeler (yalın şablon: Themes.axaml). Basılınca hafifçe küçülürler. -->
+  <Style Selector="Button:pressed"><Setter Property="RenderTransform" Value="scale(0.97)" /></Style>
+  <Style Selector="Button:disabled"><Setter Property="Opacity" Value="0.5" /></Style>
+  <Style Selector="Button.link">
+    <Setter Property="Padding" Value="4,2" />
+    <Setter Property="FontSize" Value="13" />
+  </Style>
+  <Style Selector="Button.link:pointerover"><Setter Property="Foreground" Value="{DynamicResource MutedBrush}" /></Style>
+  <Style Selector="Button.link.quiet"><Setter Property="Foreground" Value="{DynamicResource MutedBrush}" /></Style>
+  <Style Selector="Button.link.quiet:pointerover"><Setter Property="Foreground" Value="{DynamicResource TextBrush}" /></Style>
+
+  <!-- Satır sonundaki düğme -->
+  <Style Selector="Button.plain">
+    <Setter Property="Background" Value="{DynamicResource LineBrush}" />
+    <Setter Property="CornerRadius" Value="17" />
+    <Setter Property="Height" Value="34" />
+    <Setter Property="Padding" Value="16,0" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="Medium" />
+  </Style>
+  <Style Selector="Button.plain:pointerover"><Setter Property="Background" Value="{DynamicResource DimBrush}" /></Style>
+
+  <!-- Ana ekrandaki büyük düğmeler -->
+  <Style Selector="Button.big">
+    <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+    <Setter Property="Height" Value="46" />
+    <Setter Property="CornerRadius" Value="23" />
+    <Setter Property="Padding" Value="22,0" />
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Button.big:pointerover"><Setter Property="Background" Value="{DynamicResource LineBrush}" /></Style>
+  <Style Selector="Button.primary">
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Button.primary:pointerover"><Setter Property="Background" Value="{DynamicResource AccentHoverBrush}" /></Style>
+
+  <Style Selector="Button.outline">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="BorderThickness" Value="1.5" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="CornerRadius" Value="17" />
+    <Setter Property="Height" Value="34" />
+    <Setter Property="Padding" Value="11,0,14,0" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Button.outline:pointerover, Button.outline:flyout-open">
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
+  </Style>
+  <Style Selector="Button.chip">
+    <Setter Property="Background" Value="{DynamicResource LineBrush}" />
+    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="Margin" Value="0,0,6,6" />
+    <Setter Property="FontSize" Value="12.5" />
+  </Style>
+  <Style Selector="Button.chip:pointerover">
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
+  </Style>
+  <Style Selector="Button.round">
+    <Setter Property="Width" Value="34" />
+    <Setter Property="Height" Value="34" />
+    <Setter Property="CornerRadius" Value="17" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+  </Style>
+  <Style Selector="Button.round:pointerover"><Setter Property="Background" Value="{DynamicResource LineBrush}" /></Style>
+  <!-- Kartın altını kaplayan satır düğmesi -->
+  <Style Selector="Button.more">
+    <Setter Property="Height" Value="42" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+  </Style>
+  <Style Selector="Button.more:pointerover"><Setter Property="Background" Value="{DynamicResource HoverBrush}" /></Style>
+
+  <!-- Başlık çubuğu -->
+  <Style Selector="Button.title">
+    <Setter Property="Height" Value="30" />
+    <Setter Property="CornerRadius" Value="15" />
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="Medium" />
+  </Style>
+  <Style Selector="Button.title:pointerover"><Setter Property="Background" Value="{DynamicResource TitleHoverBrush}" /></Style>
+  <Style Selector="Button.title.selected"><Setter Property="Background" Value="{DynamicResource CardBrush}" /></Style>
+  <Style Selector="Button.caption">
+    <Setter Property="Width" Value="44" />
+    <Setter Property="Height" Value="38" />
+    <Setter Property="Cursor" Value="Arrow" />
+    <Setter Property="Focusable" Value="False" />
+  </Style>
+  <Style Selector="Button.caption:pointerover"><Setter Property="Background" Value="{DynamicResource TitleHoverBrush}" /></Style>
+  <Style Selector="Button.caption.close:pointerover">
+    <Setter Property="Background" Value="#C42B1C" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="Button.caption:pressed"><Setter Property="RenderTransform" Value="none" /></Style>
+
+  <!-- Yan panel menüsü -->
+  <Style Selector="Button.nav">
+    <Setter Property="Height" Value="38" />
+    <Setter Property="Margin" Value="0,0,0,2" />
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+  </Style>
+  <Style Selector="Button.nav:pointerover, Button.nav.selected"><Setter Property="Foreground" Value="{DynamicResource TextBrush}" /></Style>
+  <Style Selector="Button.nav.selected PathIcon"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /></Style>
+
+  <!-- Bölümlü düğme (tema seçimi) -->
+  <Style Selector="Border.segments">
+    <Setter Property="Background" Value="{DynamicResource LineBrush}" />
+    <Setter Property="CornerRadius" Value="18" />
+    <Setter Property="Padding" Value="4" />
+  </Style>
+  <Style Selector="Button.segment">
+    <Setter Property="Height" Value="28" />
+    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="Padding" Value="13,0" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+  </Style>
+  <Style Selector="Button.segment:pointerover, Button.segment.selected"><Setter Property="Foreground" Value="{DynamicResource TextBrush}" /></Style>
+  <Style Selector="Button.segment.selected">
+    <Setter Property="Background" Value="{DynamicResource BgBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
+  <!-- Otomatik bul: denenen her yöntem küçük bir kapı -->
+  <Style Selector="Border.step">
+    <Setter Property="Width" Value="22" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="Margin" Value="0,0,6,0" />
+    <Setter Property="CornerRadius" Value="11,11,0,0" />
+    <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="RenderTransform" Value="translateY(0px)" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.25" />
+        <BrushTransition Property="Background" Duration="0:0:0.25" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.25" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Border.step.trying">
+    <Setter Property="BorderBrush" Value="{DynamicResource BusyBrush}" />
+    <Setter Property="RenderTransform" Value="translateY(-5px)" />
+  </Style>
+  <Style Selector="Border.step.tried"><Setter Property="Opacity" Value="0.45" /></Style>
+
+  <!-- Adres kutusu -->
+  <Style Selector="TextBox">
+    <Setter Property="MinHeight" Value="38" />
+    <Setter Property="CornerRadius" Value="19" />
+    <Setter Property="Padding" Value="14,0" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="TextBox.error /template/ Border#PART_BorderElement"><Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}" /></Style>
+
+  <!-- "Sorunu bul" sonuçları -->
+  <Style Selector="Border.appear">
+    <Style.Animations>
+      <Animation Duration="0:0:0.3" Easing="CubicEaseOut">
+        <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /></KeyFrame>
+        <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+
+  <!-- Yöntem listesi -->
+  <Style Selector="ListBox.choices">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="ListBox.choices ListBoxItem">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="ListBox.choices ListBoxItem /template/ ContentPresenter"><Setter Property="Background" Value="Transparent" /></Style>
+  <Style Selector="ListBox.choices ListBoxItem:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource HoverBrush}" /></Style>
+  <Style Selector="ListBox.choices ListBoxItem:selected /template/ ContentPresenter"><Setter Property="Background" Value="Transparent" /></Style>
+  <Style Selector="ListBox.choices ListBoxItem Border.radio">
+    <Setter Property="Width" Value="20" />
+    <Setter Property="Height" Value="20" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="BorderBrush" Value="{DynamicResource MutedBrush}" />
+    <Setter Property="BorderThickness" Value="2" />
+  </Style>
+  <Style Selector="ListBox.choices ListBoxItem:selected Border.radio">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="BorderThickness" Value="6" />
+  </Style>
+  <Style Selector="ListBox.choices ListBoxItem:nth-last-child(1) Border.row"><Setter Property="BorderThickness" Value="0" /></Style>
+
+  <!-- Site ekleme kutusu -->
+  <Style Selector="FlyoutPresenter.addbox">
+    <Setter Property="Padding" Value="16" />
+    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="MaxWidth" Value="380" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
   </Style>
 </Styles>

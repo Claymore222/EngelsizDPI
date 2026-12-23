@@ -391,4 +391,42 @@ public sealed class ConnectionTests
         await vm.HealthCheckAsync("test");
         Assert.Empty(_notifications);
     }
+
+    [Fact]
+    public async Task Main_button_offers_a_solution_and_search_can_be_cancelled()
+    {
+        _net.Result = p => p.Id == "roblox" ? SiteResult.Reset : SiteResult.Open;
+        var vm = Create();
+        await vm.ConnectAsync();
+        Assert.Equal(ConnectionState.Warning, vm.State);
+        Assert.True(vm.SomeOpen);
+        Assert.Equal("Çözüm bul", vm.MainLabel);
+        Assert.Equal("Bağlantıyı kes", vm.ToggleLabel); // Tepsi menüsü ve ikinci düğme.
+
+        _net.HoldTests = new();
+        var searching = vm.MainCommand.ExecuteAsync(null);
+        Assert.True(vm.IsSearching);
+        Assert.Equal("Çözüm aranıyor", vm.StatusText);
+        Assert.True(vm.Steps[0].Trying);
+        Assert.True(vm.MainCommand.CanExecute(null)); // Aynı düğme artık "İptal".
+        Assert.Equal("İptal", vm.MainLabel);
+
+        var cancelling = vm.MainCommand.ExecuteAsync(null);
+        _net.HoldTests.TrySetResult();
+        await Task.WhenAll(searching, cancelling);
+        Assert.False(vm.IsSearching);
+        Assert.Equal(ConnectionState.Warning, vm.State); // Önceki bağlantı geri gelir.
+    }
+
+    [Fact]
+    public async Task Progress_grows_while_sites_are_tested()
+    {
+        var vm = Create();
+        List<double> seen = [];
+        vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(vm.Progress)) seen.Add(vm.Progress); };
+        await vm.ConnectAsync();
+        var busy = seen.Where(p => p > 0).ToList();
+        Assert.Equal(busy.Order(), busy);
+        Assert.Equal(1, busy[^1], 3);
+    }
 }

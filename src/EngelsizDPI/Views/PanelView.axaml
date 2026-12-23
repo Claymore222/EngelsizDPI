@@ -1,0 +1,65 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EngelsizDPI.ViewModels"
+             xmlns:v="using:EngelsizDPI.Views"
+             xmlns:core="using:EngelsizDPI.Core"
+             x:Class="EngelsizDPI.Views.PanelView"
+             x:DataType="vm:MainViewModel">
+  <!-- Pencerenin sağında açılan panel: solda menü, sağda seçilen sayfa -->
+  <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,0" Background="{DynamicResource BgBrush}">
+    <Grid ColumnDefinitions="148,*">
+      <Border Background="{DynamicResource CardBrush}" Padding="10,48,10,12">
+        <Grid RowDefinitions="Auto,*,Auto">
+          <!-- Seçili sayfanın arkasında kayan zemin -->
+          <Border Name="Marker" Height="38" CornerRadius="10" Background="{DynamicResource LineBrush}" VerticalAlignment="Top">
+            <Border Width="3" Height="16" CornerRadius="1.5" HorizontalAlignment="Left" Background="{DynamicResource AccentBrush}" />
+          </Border>
+          <StackPanel>
+            <Button Classes="nav" Classes.selected="{Binding OnSites}" Command="{Binding OpenPageCommand}" CommandParameter="Sites" AutomationProperties.Name="Siteler">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <PathIcon Width="18" Height="18" Data="{DynamicResource SitesIcon}" />
+                <TextBlock Text="Siteler" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Classes="nav" Classes.selected="{Binding OnGeneral}" Command="{Binding OpenPageCommand}" CommandParameter="General" AutomationProperties.Name="Genel">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <PathIcon Width="18" Height="18" Data="{DynamicResource TuneIcon}" />
+                <TextBlock Text="Genel" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Classes="nav" Classes.selected="{Binding OnConnection}" Command="{Binding OpenPageCommand}" CommandParameter="Connection" AutomationProperties.Name="Bağlantı">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <PathIcon Width="18" Height="18" Data="{DynamicResource PowerIcon}" />
+                <TextBlock Text="Bağlantı" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Classes="nav" Classes.selected="{Binding OnBackup}" Command="{Binding OpenPageCommand}" CommandParameter="Backup" AutomationProperties.Name="Yedekleme">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <PathIcon Width="18" Height="18" Data="{DynamicResource BackupIcon}" />
+                <TextBlock Text="Yedekleme" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Classes="nav" Classes.selected="{Binding OnHelp}" Command="{Binding OpenPageCommand}" CommandParameter="Help" AutomationProperties.Name="Yardım">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <PathIcon Width="18" Height="18" Data="{DynamicResource HelpIcon}" />
+                <TextBlock Text="Yardım" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+          <TextBlock Grid.Row="2" Classes="muted" Margin="10,0" Text="{Binding AppVersion}" />
+        </Grid>
+      </Border>
+      <ScrollViewer Name="Scroller" Grid.Column="1" HorizontalScrollBarVisibility="Disabled" Margin="0,40,0,0">
+        <StackPanel Name="Pages" Margin="20,6,20,20">
+          <v:SitesView IsVisible="{Binding OnSites}" />
+          <v:GeneralPage IsVisible="{Binding OnGeneral}" />
+          <v:ConnectionPage IsVisible="{Binding OnConnection}" />
+          <v:BackupPage IsVisible="{Binding OnBackup}" />
+          <v:HelpPage IsVisible="{Binding OnHelp}" />
+          <TextBlock Classes="muted" FontSize="13" Margin="4,10,4,0" TextWrapping="Wrap" Text="{Binding SettingsMessage}" IsVisible="{Binding HasSettingsMessage}"
+                     AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </Border>
+</UserControl>

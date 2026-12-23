@@ -12,7 +12,7 @@ public sealed record ErrorHelp(string Title, IReadOnlyList<string> Steps, string
     internal const int FilterInUse = unchecked((int)0x8032000A);
 
     private const string Restart = "Açık işlerinizi kaydedip bilgisayarı yeniden başlatın.";
-    private const string StillFailing = "Düzelmezse Ayarlar'daki \"Sorun bildir\" ile bize yazın.";
+    private const string StillFailing = "Düzelmezse Ayarlar > Yardım'daki \"Sorun bildir\" ile bize yazın.";
 
     private static readonly string Exclude = $"Antivirüs kullanıyorsanız şu klasörü istisnalarına ekleyin:\n{AppPaths.EngineDir}";
 
@@ -62,7 +62,7 @@ public sealed record ErrorHelp(string Title, IReadOnlyList<string> Steps, string
         new("Bağlantı motoru kapandı.",
         [
             "Tekrar bağlanmayı deneyin.",
-            "Ayarlar'da \"Sorunu bul\"a basın; çakışan bir program varsa gösterir.",
+            "Ayarlar > Yardım'da \"Sorunu bul\"a basın; çakışan bir program varsa gösterir.",
             Exclude,
             StillFailing,
         ], output);
@@ -76,7 +76,7 @@ public sealed record ErrorHelp(string Title, IReadOnlyList<string> Steps, string
     {
         var steps = new List<string>
         {
-            "\"Otomatik bul\"a basın; bütün yöntemleri dener ve sizde çalışanı seçer.",
+            "\"Çözüm bul\"a basın; bütün yöntemleri dener ve sizde çalışanı seçer.",
             "Siteyi tarayıcıda da deneyin. Discord uygulaması için Discord'u tepsiden de kapatıp yeniden açın.",
         };
         if (ipBlocked.Count > 0)

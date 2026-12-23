@@ -29,7 +29,7 @@ public static class Diagnosis
         var items = new List<DiagnosisItem> { new("İnternet", "Çalışıyor.", DiagnosisLevel.Ok) };
 
         items.Add(!x.DnsEnabled
-            ? new("DNS", "Güvenli DNS kapalı. Siteler açılmıyorsa Ayarlar > Gelişmiş'ten açın.", DiagnosisLevel.Warning)
+            ? new("DNS", "Güvenli DNS kapalı. Siteler açılmıyorsa Ayarlar > Bağlantı'dan açın.", DiagnosisLevel.Warning)
             : x.DnsServer is { } dns
                 ? new("DNS", $"Güvenli DNS çalışıyor ({dns}).", DiagnosisLevel.Ok)
                 : new("DNS", "Güvenli DNS sunucularına ulaşılamıyor; normal DNS kullanılıyor. Engelli siteler açılmayabilir, sunucu düzelince geri geçilir.",
@@ -42,7 +42,7 @@ public static class Diagnosis
                 : new("Bağlantı motoru", "Şu an kapalı. Engelli siteler ancak bağlanınca açılır.", DiagnosisLevel.Warning));
 
         if (x.Conflicts is { } conflicts)
-            items.Add(new("Çakışan program", conflicts + " Yukarıdaki \"Düzelt\" düğmesi kaldırır.", DiagnosisLevel.Problem));
+            items.Add(new("Çakışan program", conflicts + " Ana ekrandaki \"Düzelt\" düğmesi kaldırır.", DiagnosisLevel.Problem));
 
         items.AddRange(x.Sites.Select(s => new DiagnosisItem(s.Name, ExplainSite(s.Result, x.Connected),
             s.Result == SiteResult.Open ? DiagnosisLevel.Ok : x.Connected ? DiagnosisLevel.Problem : DiagnosisLevel.Warning)));

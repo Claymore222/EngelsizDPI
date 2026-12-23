@@ -1,0 +1,70 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EngelsizDPI.ViewModels"
+             xmlns:v="using:EngelsizDPI.Views"
+             xmlns:core="using:EngelsizDPI.Core"
+             x:Class="EngelsizDPI.Views.HelpPage"
+             x:DataType="vm:MainViewModel">
+  <StackPanel>
+    <TextBlock Classes="page" Text="Yardım" />
+    <Border Classes="card"><StackPanel>
+      <Border Classes="row last" MinHeight="60">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center" Margin="0,9,12,9">
+            <TextBlock Text="Bir şey çalışmıyor mu?" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="İnterneti, DNS'i ve siteleri kontrol eder" />
+          </StackPanel>
+          <Button Grid.Column="1" Classes="plain primary" Content="Sorunu bul" Command="{Binding DiagnoseCommand}" IsEnabled="{Binding !IsBusy}" />
+        </Grid>
+      </Border>
+      <Border BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,1,0,0" Padding="14,12" IsVisible="{Binding IsDiagnosing}">
+        <StackPanel Spacing="10">
+          <TextBlock Text="Bakılıyor" FontSize="13" Foreground="{DynamicResource BusyBrush}" />
+          <ProgressBar IsIndeterminate="True" Height="3" MinHeight="3" Foreground="{DynamicResource BusyBrush}" Background="{DynamicResource LineBrush}" />
+        </StackPanel>
+      </Border>
+      <StackPanel IsVisible="{Binding HasDiagnosis}">
+        <Border BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,1,0,0" Padding="14,8">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="{Binding DiagnosisSummary}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="link quiet" Content="Kapat" Command="{Binding CloseDiagnosisCommand}" />
+          </Grid>
+        </Border>
+        <ItemsControl ItemsSource="{Binding DiagnosisItems}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="core:DiagnosisItem">
+              <Border Classes="appear" BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,1,0,0" Padding="14,8">
+                <StackPanel>
+                  <TextBlock Text="{Binding Title}" FontSize="13" Classes="packstatus" Classes.blocked="{Binding IsProblem}" />
+                  <TextBlock Classes="muted" Text="{Binding Text}" TextWrapping="Wrap" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </StackPanel></Border>
+
+    <TextBlock Classes="section" Text="Daha fazlası" />
+    <Border Classes="card"><StackPanel>
+      <Border Classes="row" MinHeight="60" IsVisible="{Binding CanSuggest}">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center" Margin="0,9,12,9">
+            <TextBlock Text="Sorun bildir" TextWrapping="Wrap" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Durum bilgisi hazır gelir, göndermeden önce görürsünüz" />
+          </StackPanel>
+          <Button Grid.Column="1" Classes="plain" Content="Bildir" Command="{Binding ReportProblemCommand}" />
+        </Grid>
+      </Border>
+      <Border Classes="row last" MinHeight="60">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center" Margin="0,9,12,9">
+            <TextBlock Text="Günlük" TextWrapping="Wrap" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Uygulamanın yaptıklarının kaydı; sorun bildirirken ekleyin" />
+          </StackPanel>
+          <Button Grid.Column="1" Classes="plain" Content="Aç" Command="{Binding OpenLogCommand}" />
+        </Grid>
+      </Border>
+    </StackPanel></Border>
+  </StackPanel>
+</UserControl>

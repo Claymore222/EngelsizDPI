@@ -6,11 +6,11 @@ using EngelsizDPI.ViewModels;
 
 namespace EngelsizDPI.Views;
 
-public partial class SettingsView : UserControl
+public partial class BackupPage : UserControl
 {
     private static readonly FilePickerFileType JsonFiles = new("Ayar yedeği") { Patterns = ["*.json"] };
 
-    public SettingsView() => InitializeComponent();
+    public BackupPage() => InitializeComponent();
 
     private async void OnExport(object? sender, RoutedEventArgs e)
     {

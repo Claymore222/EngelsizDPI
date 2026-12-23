@@ -1,0 +1,81 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EngelsizDPI.ViewModels"
+             xmlns:v="using:EngelsizDPI.Views"
+             xmlns:core="using:EngelsizDPI.Core"
+             x:Class="EngelsizDPI.Views.GeneralPage"
+             x:DataType="vm:MainViewModel">
+  <StackPanel>
+    <TextBlock Classes="page" Text="Genel" />
+    <Border Classes="card"><StackPanel>
+      <Border Classes="row last" MinHeight="56">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="Tema" VerticalAlignment="Center" />
+          <Border Grid.Column="1" Classes="segments" VerticalAlignment="Center" Margin="0,8">
+            <StackPanel Orientation="Horizontal">
+              <Button Classes="segment" Classes.selected="{Binding IsThemeSystem}" Content="Sistem" Command="{Binding SetThemeCommand}" CommandParameter="system" />
+              <Button Classes="segment" Classes.selected="{Binding IsThemeLight}" Content="Açık" Command="{Binding SetThemeCommand}" CommandParameter="light" />
+              <Button Classes="segment" Classes.selected="{Binding IsThemeDark}" Content="Koyu" Command="{Binding SetThemeCommand}" CommandParameter="dark" />
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Border>
+    </StackPanel></Border>
+
+    <TextBlock Classes="section" Text="Başlangıç" />
+    <Border Classes="card"><StackPanel>
+      <Border Classes="row" MinHeight="60">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center" Margin="0,9,12,9">
+            <TextBlock Text="Windows açılınca başlat" TextWrapping="Wrap" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Saatin yanında sessizce açılır" />
+          </StackPanel>
+          <ToggleButton Grid.Column="1" IsChecked="{Binding StartWithWindows}" AutomationProperties.Name="Windows açılınca başlat" />
+        </Grid>
+      </Border>
+      <Border Classes="row last" MinHeight="60">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center" Margin="0,9,12,9">
+            <TextBlock Text="Açılınca kendiliğinden bağlan" TextWrapping="Wrap" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Bağlan'a basmanız gerekmez" />
+          </StackPanel>
+          <ToggleButton Grid.Column="1" IsChecked="{Binding ConnectOnLaunch}" AutomationProperties.Name="Açılınca kendiliğinden bağlan" />
+        </Grid>
+      </Border>
+    </StackPanel></Border>
+
+    <TextBlock Classes="section" Text="Bildirim ve güncelleme" />
+    <Border Classes="card"><StackPanel>
+      <Border Classes="row" MinHeight="60">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center" Margin="0,9,12,9">
+            <TextBlock Text="Bildirim göster" TextWrapping="Wrap" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Bağlantı kopunca ve düzelince haber verir" />
+          </StackPanel>
+          <ToggleButton Grid.Column="1" IsChecked="{Binding Notifications}" AutomationProperties.Name="Bildirim göster" />
+        </Grid>
+      </Border>
+      <Border Classes="row" MinHeight="60" IsVisible="{Binding Update.CanCheck}">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center" Margin="0,9,12,9">
+            <TextBlock Text="Güncellemeleri indir" TextWrapping="Wrap" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Yeni sürüm arka planda iner, sonraki açılışta kurulur" />
+          </StackPanel>
+          <ToggleButton Grid.Column="1" IsChecked="{Binding Update.AutoUpdate}" AutomationProperties.Name="Güncellemeleri indir" />
+        </Grid>
+      </Border>
+      <Border Classes="row last" MinHeight="60">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center" Margin="0,9,12,9">
+            <TextBlock Text="{Binding AppVersion}" TextWrapping="Wrap" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Update.StatusText}" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <Button Classes="link quiet" Content="Neler yeni?" Command="{Binding OpenReleaseNotesCommand}" IsVisible="{Binding CanSuggest}" />
+            <Button Classes="plain" Content="Denetle" Command="{Binding Update.CheckCommand}" IsVisible="{Binding Update.CanCheck}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </StackPanel></Border>
+  </StackPanel>
+</UserControl>

@@ -31,7 +31,7 @@ public sealed partial class UpdateViewModel : ObservableObject
     [ObservableProperty] private double _progress;
     [ObservableProperty] private string _bannerText = "";
     [ObservableProperty] private string _bannerDetail = "";
-    [ObservableProperty] private string _statusText = "Güncellemeleri denetle";
+    [ObservableProperty] private string _statusText = "Yeni sürüm çıkınca haber verilir";
     [ObservableProperty] private bool _autoUpdate;
 
     /// <summary>İndirilmiş güncellemenin yolu; App bunu alıp uygulamayı yeniden başlatır.</summary>
@@ -91,12 +91,12 @@ public sealed partial class UpdateViewModel : ObservableObject
             var info = await UpdateService.CheckAsync();
             if (info is null)
             {
-                StatusText = $"Güncel · v{UpdateService.CurrentVersion}";
+                StatusText = "En yeni sürümü kullanıyorsunuz";
                 return;
             }
 
             _info = info;
-            StatusText = $"v{info.Version} mevcut";
+            StatusText = $"{info.Version} sürümü hazır";
             IsDismissed = false;
             ShowAvailable();
             IsAvailable = true;

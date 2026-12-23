@@ -6,7 +6,8 @@ namespace EngelsizDPI.Core;
 /// </summary>
 public interface IConnectionServices
 {
-    Task<Dictionary<SitePack, SiteResult>> TestAsync(IEnumerable<SitePack> packs, CancellationToken ct);
+    /// <param name="found">Her sitenin sonucu çıktıkça çağrılır.</param>
+    Task<Dictionary<SitePack, SiteResult>> TestAsync(IEnumerable<SitePack> packs, CancellationToken ct, Action<SitePack, SiteResult>? found = null);
     Task<DnsServer?> FindDnsAsync(DnsServer? current, bool fresh, CancellationToken ct);
     Task<bool> IsOnlineAsync(CancellationToken ct);
     Task ApplyPinsAsync(IReadOnlyList<string> names, CancellationToken ct);
@@ -20,8 +21,8 @@ public interface IConnectionServices
 
 public sealed class ConnectionServices : IConnectionServices
 {
-    public Task<Dictionary<SitePack, SiteResult>> TestAsync(IEnumerable<SitePack> packs, CancellationToken ct) =>
-        ConnectivityTester.TestPacksAsync(packs, ct);
+    public Task<Dictionary<SitePack, SiteResult>> TestAsync(IEnumerable<SitePack> packs, CancellationToken ct, Action<SitePack, SiteResult>? found = null) =>
+        ConnectivityTester.TestPacksAsync(packs, found, ct);
     public Task<DnsServer?> FindDnsAsync(DnsServer? current, bool fresh, CancellationToken ct) => SecureDns.FindAsync(current, fresh, ct);
     public Task<bool> IsOnlineAsync(CancellationToken ct) => SecureDns.IsOnlineAsync(ct);
     public Task ApplyPinsAsync(IReadOnlyList<string> names, CancellationToken ct) => DnsPins.ApplyAsync(names, ct);

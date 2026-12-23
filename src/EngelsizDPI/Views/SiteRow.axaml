@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EngelsizDPI.ViewModels"
+             xmlns:v="using:EngelsizDPI.Views"
+             xmlns:core="using:EngelsizDPI.Core"
+             x:Class="EngelsizDPI.Views.SiteRow"
+             x:DataType="vm:PackItem" Name="Root">
+  <!-- Site satırı: ana ekranda sade, Siteler sayfasında alt yazılı ve silinebilir. -->
+  <Border Classes="row hover" Classes.new="{Binding IsNew}">
+    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+      <Border Width="32" Height="32" CornerRadius="16" Background="{DynamicResource AvatarBrush}" VerticalAlignment="Center">
+        <TextBlock Text="{Binding Initial}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+      </Border>
+      <StackPanel Grid.Column="1" Margin="12,7" VerticalAlignment="Center">
+        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+        <TextBlock Classes="muted" Text="{Binding Subtitle}" IsVisible="{Binding #Root.Full}" />
+      </StackPanel>
+      <TextBlock Grid.Column="2" VerticalAlignment="Center" FontSize="13" Margin="0,0,12,0"
+                 Classes="packstatus" Classes.open="{Binding IsOpen}" Classes.testing="{Binding IsTesting}" Classes.blocked="{Binding IsBlocked}"
+                 Text="{Binding Status, Converter={x:Static v:Converters.PackStatusText}}" />
+      <Panel Grid.Column="3" IsVisible="{Binding #Root.Full}">
+        <Button Classes="round" Margin="-6,0,6,0" IsVisible="{Binding IsCustom}" ToolTip.Tip="Sil" AutomationProperties.Name="Sil" Click="OnRemove">
+          <PathIcon Width="16" Height="16" Data="{DynamicResource BinIcon}" />
+        </Button>
+      </Panel>
+      <ToggleButton Grid.Column="4" IsChecked="{Binding Enabled}" AutomationProperties.Name="{Binding Name}" />
+    </Grid>
+  </Border>
+</UserControl>

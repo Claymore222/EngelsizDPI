@@ -18,6 +18,9 @@ public sealed partial class PackItem(SitePack pack, bool enabled, bool isCustom 
 
     [ObservableProperty] private bool _enabled = enabled;
 
+    /// <summary>Az önce eklendi; satırı bir kez parlar.</summary>
+    [ObservableProperty] private bool _isNew;
+
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsOpen), nameof(IsTesting), nameof(IsBlocked))]
     private PackStatus _status;
 
@@ -51,6 +54,14 @@ public sealed partial class ScanSuggestion(string domain) : ObservableObject
 {
     public string Domain { get; } = domain;
     [ObservableProperty] private bool _selected = true;
+}
+
+/// <summary>Otomatik bul sürerken bir yöntemin durumu.</summary>
+public sealed partial class MethodStep(string name) : ObservableObject
+{
+    public string Name { get; } = name;
+    [ObservableProperty] private bool _trying;
+    [ObservableProperty] private bool _tried;
 }
 
 /// <summary>Otomatik bul tablosunun bir satırı.</summary>

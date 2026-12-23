@@ -9,14 +9,15 @@ namespace EngelsizDPI.ViewModels;
 
 public enum ConnectionState { Off, Busy, On, Warning, Error, Paused }
 
+/// <summary>Pencerenin sağında açılan panelin sayfaları; None iken panel kapalıdır.</summary>
+public enum PanelPage { None, Sites, General, Connection, Backup, Help }
+
 /// <summary>
 /// Pencerenin ve tepsinin durumu. Bölümler: bağlantı (MainViewModel.Connection), siteler (MainViewModel.Sites),
 /// ayarlar ve yardım (MainViewModel.Settings).
 /// </summary>
 public sealed partial class MainViewModel : ObservableObject
 {
-    public const int HomeTab = 0, SitesTab = 1, SettingsTab = 2;
-
     private readonly IBypassEngine? _engine;
     private readonly AppSettings _settings;
     private readonly IConnectionServices _services;
@@ -24,7 +25,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsConnected), nameof(ToggleLabel), nameof(TogglePrimary), nameof(StateOn), nameof(StateBusy),
-        nameof(StateError), nameof(StateWarning), nameof(StateOff), nameof(CanPause), nameof(CanTest))]
+        nameof(StateError), nameof(StateWarning), nameof(StateOff), nameof(CanPause), nameof(CanTest), nameof(MainLabel), nameof(ShowDisconnect))]
     private ConnectionState _state = ConnectionState.Off;
 
     [ObservableProperty] private string _statusText = "Kapalı";
@@ -38,8 +39,12 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Kapatılabilir bilgi bandı (ör. kurulum tamamlandı).</summary>
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasNotice))] private string? _notice;
 
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(OnHome), nameof(OnSites), nameof(OnSettings))]
-    private int _selectedTab = HomeTab;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(PanelOpen), nameof(ShowScanOnHome))]
+    private PanelPage _page;
+
+    /// <summary>Panelde görünen sayfa. Panel kapanırken içi bir anda boşalmasın diye son sayfa ekranda kalır.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(OnSites), nameof(OnGeneral), nameof(OnConnection), nameof(OnBackup), nameof(OnHelp))]
+    private PanelPage _shownPage = PanelPage.General;
 
     /// <summary>İlk açılış ekranı: site seç, bağlan. Bitene kadar kendiliğinden bağlanılmaz.</summary>
     [ObservableProperty] private bool _isOnboarding;
@@ -50,7 +55,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Kullanıcı bir şey yapmadan durum değişince (koptu / düzeldi) gösterilecek Windows bildirimi: başlık, metin.</summary>
     public event Action<string, string>? NotificationRequested;
 
-    private const string OffDetail = "Engelli siteler açılmaz";
+    private const string OffDetail = "Siteleri açmak için Bağlan'a basın";
 
     public bool IsConnected => State is ConnectionState.On or ConnectionState.Warning;
     private bool WantsConnection => IsConnected || State == ConnectionState.Busy;
@@ -62,9 +67,12 @@ public sealed partial class MainViewModel : ObservableObject
     public bool StateError => State == ConnectionState.Error;
     public bool StateOff => State is ConnectionState.Off or ConnectionState.Paused;
 
-    public bool OnHome => SelectedTab == HomeTab;
-    public bool OnSites => SelectedTab == SitesTab;
-    public bool OnSettings => SelectedTab == SettingsTab;
+    public bool PanelOpen => Page != PanelPage.None;
+    public bool OnSites => ShownPage == PanelPage.Sites;
+    public bool OnGeneral => ShownPage == PanelPage.General;
+    public bool OnConnection => ShownPage == PanelPage.Connection;
+    public bool OnBackup => ShownPage == PanelPage.Backup;
+    public bool OnHelp => ShownPage == PanelPage.Help;
 
     public bool HasHelp => Help is not null;
     public bool HasNotice => Notice is not null;
@@ -81,9 +89,15 @@ public sealed partial class MainViewModel : ObservableObject
     };
 
     /// <summary>Düğme vurgu renginde mi? Yalnızca bağlantıyı açan eylemlerde.</summary>
-    public bool TogglePrimary => !IsConnected && State != ConnectionState.Busy;
+    public bool TogglePrimary => !StateOn && !StateBusy;
 
-    public string AppVersion => "v" + UpdateService.CurrentVersion;
+    /// <summary>Ana ekrandaki büyük düğme: siteler açılmıyorsa kesmek yerine çözüm aramayı önerir.</summary>
+    public string MainLabel => StateWarning ? "Çözüm bul" : ToggleLabel;
+
+    /// <summary>Büyük düğme "Çözüm bul" iken bağlantıyı kesmek için ayrı düğme.</summary>
+    public bool ShowDisconnect => StateWarning;
+
+    public string AppVersion => "Sürüm " + UpdateService.CurrentVersion;
     public bool CanSuggest => UpdateService.Repo is not null;
 
     public MainViewModel(IBypassEngine? engine, AppSettings settings, IConnectionServices? services = null, Action<Action>? post = null)
@@ -98,7 +112,11 @@ public sealed partial class MainViewModel : ObservableObject
         _selectedProfile = Core.Profiles.ById(settings.ProfileId);
         ReadSettings();
         RebuildPacks();
-        ScanResults.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasScanResults));
+        ScanResults.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(HasScanResults));
+            OnPropertyChanged(nameof(ShowScanOnHome));
+        };
         Attempts.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasAttempts));
         DiagnosisItems.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasDiagnosis));
         SitePacks.Changed += _ => post(OnCatalogChanged);
@@ -140,8 +158,26 @@ public sealed partial class MainViewModel : ObservableObject
         return ConnectAsync();
     }
 
+    /// <summary>Kapı ve büyük düğme. Eşzamanlı çalışabilmeli: arama sürerken aynı düğme "İptal" olur.</summary>
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task MainAsync() => StateWarning && !IsBusy ? AutoFindAsync() : ToggleAsync();
+
     [RelayCommand]
-    private void SelectTab(string tab) => SelectedTab = int.Parse(tab);
+    private void OpenPage(string page) => Page = Enum.Parse<PanelPage>(page);
+
+    /// <summary>Başlıktaki "Ayarlar": paneli açar, açıksa kapatır.</summary>
+    [RelayCommand]
+    private void TogglePanel() => Page = PanelOpen ? PanelPage.None : PanelPage.General;
+
+    [RelayCommand]
+    private void ClosePanel() => Page = PanelPage.None;
+
+    partial void OnPageChanged(PanelPage value)
+    {
+        ResetAddForm(); // Yarım kalmış bir arama öteki sayfadan dönünce listeyi eksik göstermesin.
+        SettingsMessage = null;
+        if (value != PanelPage.None) ShownPage = value;
+    }
 
     [RelayCommand]
     private void DismissNotice() => Notice = null;
@@ -154,6 +190,7 @@ public sealed partial class MainViewModel : ObservableObject
         State = state;
         StatusText = text;
         StatusDetail = detail;
+        if (state != ConnectionState.Busy) Progress = 0;
         // Aynı hata yeniden gelirse açılmış adımlar kapanmasın.
         if (help?.Title != Help?.Title) ShowHelpSteps = false;
         Help = help;

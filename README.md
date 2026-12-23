@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Claymore222/EngelsizDPI/releases/latest"><img src="https://img.shields.io/github/v/release/Claymore222/EngelsizDPI?label=s%C3%BCr%C3%BCm&color=E86F3A" alt="Son sürüm"></a>
-  <a href="https://github.com/Claymore222/EngelsizDPI/releases"><img src="https://img.shields.io/github/downloads/Claymore222/EngelsizDPI/total?label=indirme&color=E86F3A" alt="İndirme sayısı"></a>
+  <a href="https://github.com/Claymore222/EngelsizDPI/releases/latest"><img src="https://img.shields.io/github/v/release/Claymore222/EngelsizDPI?label=s%C3%BCr%C3%BCm&color=C24A22" alt="Son sürüm"></a>
+  <a href="https://github.com/Claymore222/EngelsizDPI/releases"><img src="https://img.shields.io/github/downloads/Claymore222/EngelsizDPI/total?label=indirme&color=C24A22" alt="İndirme sayısı"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0F1624" alt="Windows 10 ve 11">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/Claymore222/EngelsizDPI?label=lisans&color=0F1624" alt="Lisans"></a>
 </p>
@@ -44,7 +44,7 @@ devreye girer.
 - **Kendini kontrol eder.** Bağlıyken siteleri arada bir, ağ değişince ve bilgisayar uykudan uyanınca yeniden
   test eder; kapanan olursa kendiliğinden yeniden bağlanır, düzelmezse haber verir.
 - **Sorunu söyler.** Bir şey çalışmazsa *Sorunu bul* interneti, DNS'i ve siteleri kontrol edip ne yapacağınızı yazar.
-- **Geçici durdurma.** 15 dakika ya da 1 saatliğine kapatın, süre dolunca kendiliğinden açılsın.
+- **Ara verme.** 15 dakika ya da 1 saatliğine kapatın, süre dolunca kendiliğinden açılsın.
 - **Yalnızca seçtiğiniz siteler.** Engel aşma sadece listedeki sitelere uygulanır. Oyunlarınız, bankanız ve diğer
   uygulamalar hiç etkilenmez.
 - **Hazır siteler.** Discord ve Roblox hazır gelir; Wattpad, Pastebin ve diğerlerini tek dokunuşla açarsınız.
@@ -76,17 +76,18 @@ ve açılır. İndirdiğiniz dosyayı silebilirsiniz. İlk açılışta siteleri
 ## Kullanım
 
 <p align="center">
-  <img src="docs/images/ekran-paketler.png" width="380" alt="Siteler sekmesi">
+  <img src="docs/images/ekran-paketler.png" width="760" alt="Siteler sayfası">
 </p>
 
-- **Siteler:** Hazır siteleri anahtarla açıp kapatın. Listede olmayanı kutuya yazıp *Ekle* deyin (ör. `ornek.com`);
+- **Siteler:** *Site ekle*'ye basıp açılmayan sitenin adresini yazın ya da yapıştırın (ör. `ornek.com`). Hazır siteler
+  *Bütün siteler*'de durur, anahtarla açılıp kapanır;
   birden fazla adresi birlikte de yapıştırabilirsiniz. Uygulama o sitenin kullandığı diğer adresleri
   (resim ve dosya sunucuları) tarar ve engelli olanları önerir. *Herkese öner* ile siteyi herkesin listesine
   eklenmesi için önerebilirsiniz.
-- **Otomatik bul:** Bir site açılmazsa basın; bütün yöntemleri dener, hangisinin hangi siteyi açtığını gösterir.
-- **Ayarları yedekle:** Site listenizi ve ayarlarınızı dosyaya kaydedip başka bilgisayarda geri yükleyin.
-- **Tepsi menüsü:** Bağlanma, geçici durdurma, test ve yöntem seçimi pencere açılmadan da yapılır.
-- **Sorun bildir:** Ayarlar'daki düğme GitHub'da, uygulamanın durumuyla doldurulmuş bir form açar. Ne olduğunu yazıp
+- **Çözüm bul:** Bir site açılmazsa ana düğme bu olur; bütün yöntemleri dener ve en iyisini seçer.
+- **Yedekleme:** Site listenizi ve ayarlarınızı dosyaya kaydedip başka bilgisayarda geri yükleyin.
+- **Tepsi menüsü:** Bağlanma, ara verme, test ve yöntem seçimi pencere açılmadan da yapılır.
+- **Sorun bildir:** Ayarlar > Yardım'daki düğme GitHub'da, uygulamanın durumuyla doldurulmuş bir form açar. Ne olduğunu yazıp
   gönderin. Eklediğiniz sitelerin adları forma yazılmaz.
 
 ## Nasıl çalışır?

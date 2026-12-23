@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EngelsizDPI.ViewModels"
+             xmlns:v="using:EngelsizDPI.Views"
+             xmlns:core="using:EngelsizDPI.Core"
+             x:Class="EngelsizDPI.Views.BackupPage"
+             x:DataType="vm:MainViewModel">
+  <StackPanel>
+    <TextBlock Classes="page" Text="Yedekleme" />
+    <Border Classes="card"><StackPanel>
+      <Border Classes="row" MinHeight="60">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center" Margin="0,9,12,9">
+            <TextBlock Text="Ayarları kaydet" TextWrapping="Wrap" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Sitelerinizi ve ayarlarınızı bir dosyaya yazar" />
+          </StackPanel>
+          <Button Grid.Column="1" Classes="plain" Content="Kaydet" Click="OnExport" />
+        </Grid>
+      </Border>
+      <Border Classes="row last" MinHeight="60">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center" Margin="0,9,12,9">
+            <TextBlock Text="Geri yükle" TextWrapping="Wrap" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Daha önce kaydettiğiniz dosyayı açar" />
+          </StackPanel>
+          <Button Grid.Column="1" Classes="plain" Content="Dosya seç" Click="OnImport" />
+        </Grid>
+      </Border>
+    </StackPanel></Border>
+  </StackPanel>
+</UserControl>
