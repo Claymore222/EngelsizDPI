@@ -394,7 +394,8 @@ açılınca durur. Seçimi kaydeder; döngü tam başarı olmadan bittiyse motor
 - **Hiçbiri site açmadıysa mevcut yöntem korunur.** Eskiden listenin ilki (Standart) kaydediliyor, internet ya da
   motor sorununda çalışan yöntem kayboluyordu.
 - Eşitlikte mevcut yöntem tercih edilir.
-- Motor başlatılamazsa (`-1`) arama durur; sorun yöntemde değildir ve `ProfileConfirmed` değişmez.
+- Motor başlatılamazsa (`-1`) arama durur; sorun yöntemde değildir. Mevcut yöntem korunur (henüz denenmemiş olabilir)
+  ve `ProfileConfirmed` değişmez.
 
 **Açılışta bağlanma:** `StartupAsync`, "Açılışta otomatik bağlan" açıksa ya da `--connect` verildiyse ağ
 bağdaştırıcısının hazır olmasını 30 sn'ye kadar bekleyip bağlanır.

@@ -77,12 +77,15 @@ public class MethodFinderTests
         Assert.False(result.NeedsReconnect);
     }
 
-    [Fact]
-    public async Task Engine_failure_after_a_working_method_returns_to_that_method()
+    /// <summary>Arama yarıda kaldıysa mevcut yöntem hiç denenmemiş olabilir; kısmen açan bir başkası onu ezmemeli.</summary>
+    [Theory]
+    [InlineData("mode5", 2, 1, -1)]
+    [InlineData("standard", 3, 0, 1, -1)]
+    public async Task Engine_failure_midway_keeps_current_method_and_retries_it(string current, int expectedTries, params int[] scores)
     {
-        var (result, tried) = await Find("standard", 2, 0, 1, -1, 2, 2);
-        Assert.Equal("ttl3", result.Choice.Id);
-        Assert.Equal(3, tried);
+        var (result, tried) = await Find(current, 2, scores);
+        Assert.Equal(current, result.Choice.Id);
+        Assert.Equal(expectedTries, tried);
         Assert.True(result.EngineFailed);
         Assert.True(result.NeedsReconnect);
     }

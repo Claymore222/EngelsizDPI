@@ -1,8 +1,8 @@
 namespace EngelsizDPI.Core;
 
-/// <param name="Choice">Kullanılacak yöntem; hiçbiri site açmadıysa kullanıcının mevcut yöntemi.</param>
+/// <param name="Choice">Kullanılacak yöntem; hiçbiri site açmadıysa ya da arama yarıda kaldıysa mevcut yöntem.</param>
 /// <param name="AnyOpened">Yöntemlerden en az biri en az bir site açtı.</param>
-/// <param name="EngineFailed">Motor başlatılamadı; bu, yöntemler hakkında bir şey söylemez.</param>
+/// <param name="EngineFailed">Motor başlatılamadığı için arama yarıda kaldı; bu, yöntemler hakkında bir şey söylemez.</param>
 /// <param name="NeedsReconnect">Motor şu an <paramref name="Choice"/> ile çalışmıyor, onunla yeniden bağlanılmalı.</param>
 public sealed record MethodSearchResult(BypassProfile Choice, bool AnyOpened, bool EngineFailed, bool NeedsReconnect);
 
@@ -23,8 +23,7 @@ public static class MethodFinder
     {
         var best = current;
         BypassProfile? running = null;
-        int bestScore = 0;
-        var engineFailed = false;
+        var bestScore = 0;
 
         for (var i = 0; i < methods.Count; i++)
         {
@@ -32,17 +31,15 @@ public static class MethodFinder
             if (score < 0)
             {
                 // Motor bir yöntemle açılmıyorsa ötekilerle de açılmaz; hepsini denemek yalnızca zaman kaybettirir.
-                engineFailed = true;
-                running = null;
-                break;
+                // Kalan yöntemler (belki mevcut olan da) denenmediği için seçim değiştirilmez. Az önce çalışan bir
+                // motor varsa mevcut yöntemle bir kez daha denenir, yoksa hata ekranda kalır.
+                return new(current, bestScore > 0, EngineFailed: true, NeedsReconnect: running is not null);
             }
             running = methods[i];
             if (score > bestScore || (score == bestScore && score > 0 && running == current)) (best, bestScore) = (running, score);
             if (score >= siteCount) break;
         }
 
-        // Motor açılmıyor ve seçilecek bir yöntem de bulunamadıysa yeniden denenmez; hata ekranda kalır.
-        var needsReconnect = best != running && !(engineFailed && bestScore == 0);
-        return new(best, bestScore > 0, engineFailed, needsReconnect);
+        return new(best, bestScore > 0, EngineFailed: false, NeedsReconnect: best != running);
     }
 }

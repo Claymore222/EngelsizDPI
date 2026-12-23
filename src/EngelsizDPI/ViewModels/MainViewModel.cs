@@ -536,15 +536,18 @@ public sealed partial class MainViewModel : ObservableObject
             _settings.ProfileId = result.Choice.Id;
             _settings.Save();
         }
-        if (result.NeedsReconnect) await ConnectCoreAsync(result.Choice);
+        var reopened = result.NeedsReconnect ? await ConnectCoreAsync(result.Choice) : (int?)null;
 
+        if (result.EngineFailed || reopened < 0)
+        {
+            Log.Write($"Otomatik bul: motor başlatılamadı, arama yarıda kaldı; yöntem: {result.Choice.Name}");
+            return false;
+        }
         if (!result.AnyOpened)
         {
-            Log.Write(result.EngineFailed
-                ? $"Otomatik bul: motor başlatılamadı, {current.Name} yöntemi korunuyor"
-                : $"Otomatik bul: hiçbir yöntem site açmadı, {current.Name} yöntemi korunuyor");
-            if (result.EngineFailed) return false;
-            if (IsConnected) StatusDetail = $"Hiçbir yöntem siteleri açamadı · {current.Name} yöntemi korunuyor";
+            Log.Write($"Otomatik bul: hiçbir yöntem site açmadı, {current.Name} yöntemi korunuyor");
+            // Son yeniden bağlanmada siteler açıldıysa (kesinti o sırada bitti) durum zaten doğru yazılmıştır.
+            if (reopened is null or 0) StatusDetail = $"Hiçbir yöntem siteleri açamadı · {current.Name} yöntemi korunuyor";
         }
 
         _settings.ProfileConfirmed = true;
