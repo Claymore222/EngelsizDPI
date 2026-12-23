@@ -1,6 +1,23 @@
 using System.Net;
+using System.Net.Sockets;
+using System.Security.Authentication;
 
 namespace EngelsizDPI.Core;
+
+/// <summary>Site testinin sonucu; açılmayan sitenin neden açılmadığı "Sorunu bul"da kullanılır.</summary>
+public enum SiteResult
+{
+    Open,
+    /// <summary>Bağlantı kesildi (RST): DPI engeli, başka bir yöntem açabilir.</summary>
+    Reset,
+    /// <summary>Hiç yanıt yok: çoğunlukla IP engeli, bu uygulama açamaz.</summary>
+    Timeout,
+    /// <summary>Alan adı çözülemedi.</summary>
+    NameNotFound,
+    /// <summary>Sertifika siteye ait değil: yanlış adrese gidildi (zehirli DNS) ya da bilgisayarın saati yanlış.</summary>
+    BadCertificate,
+    Failed,
+}
 
 public static class ConnectivityTester
 {
@@ -9,7 +26,11 @@ public static class ConnectivityTester
     /// önemsizdir (403/429 da erişim var demektir); DPI engeli bağlantı sıfırlama, zaman aşımı veya
     /// sahte IP'ye bağlı sertifika hatası olarak görünür.
     /// </summary>
-    public static async Task<bool> CanReachAsync(string url, CancellationToken ct = default)
+    public static async Task<bool> CanReachAsync(string url, CancellationToken ct = default) =>
+        await ProbeAsync(url, ct) == SiteResult.Open;
+
+    /// <inheritdoc cref="CanReachAsync"/>
+    public static async Task<SiteResult> ProbeAsync(string url, CancellationToken ct = default)
     {
         // Her testte yeni handler: yöntemler arasında eski (engelsiz ya da engelli) bağlantı yeniden kullanılmasın.
         using var handler = new SocketsHttpHandler
@@ -24,18 +45,37 @@ public static class ConnectivityTester
         try
         {
             using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
-            return true;
+            return SiteResult.Open;
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
         {
-            return false;
+            return Classify(e);
         }
     }
 
-    public static async Task<Dictionary<SitePack, bool>> TestPacksAsync(IEnumerable<SitePack> packs, CancellationToken ct = default)
+    /// <summary>Hatanın iç nedenlerine bakarak sitenin neden açılmadığını bulur.</summary>
+    public static SiteResult Classify(Exception error)
+    {
+        var certificate = false;
+        for (var e = error; e is not null; e = e.InnerException)
+        {
+            switch (e)
+            {
+                case SocketException { SocketErrorCode: SocketError.ConnectionReset or SocketError.ConnectionAborted }: return SiteResult.Reset;
+                case SocketException { SocketErrorCode: SocketError.TimedOut }: return SiteResult.Timeout;
+                case SocketException { SocketErrorCode: SocketError.HostNotFound or SocketError.NoData or SocketError.TryAgain }: return SiteResult.NameNotFound;
+                case HttpRequestException { HttpRequestError: HttpRequestError.NameResolutionError }: return SiteResult.NameNotFound;
+                case OperationCanceledException or TimeoutException: return SiteResult.Timeout;
+                case AuthenticationException: certificate = true; break;
+            }
+        }
+        return certificate ? SiteResult.BadCertificate : SiteResult.Failed;
+    }
+
+    public static async Task<Dictionary<SitePack, SiteResult>> TestPacksAsync(IEnumerable<SitePack> packs, CancellationToken ct = default)
     {
         var list = packs.ToList();
-        var results = await Task.WhenAll(list.Select(p => CanReachAsync(p.TestUrl, ct)));
+        var results = await Task.WhenAll(list.Select(p => ProbeAsync(p.TestUrl, ct)));
         return list.Zip(results).ToDictionary(x => x.First, x => x.Second);
     }
 }

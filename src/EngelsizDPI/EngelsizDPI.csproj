@@ -42,6 +42,7 @@
   <ItemGroup>
     <AssemblyMetadata Include="GitHubRepo" Value="$(GitHubRepo)" />
     <InternalsVisibleTo Include="EngelsizDPI.Tests" />
+    <InternalsVisibleTo Include="Screenshot" />
   </ItemGroup>
 
   <ItemGroup>

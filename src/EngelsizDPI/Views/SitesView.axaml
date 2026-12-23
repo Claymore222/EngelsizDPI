@@ -1,0 +1,102 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EngelsizDPI.ViewModels"
+             xmlns:v="using:EngelsizDPI.Views"
+             xmlns:core="using:EngelsizDPI.Core"
+             x:Class="EngelsizDPI.Views.SitesView"
+             x:DataType="vm:MainViewModel">
+  <StackPanel Margin="0,20,0,0">
+    <!-- Hem arama hem ekleme -->
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBox Name="SiteBox" Text="{Binding SiteQuery}" PlaceholderText="Site ara ya da ekle, örneğin reddit.com" CornerRadius="8" MinHeight="38"
+               VerticalContentAlignment="Center">
+        <TextBox.InnerLeftContent>
+          <PathIcon Width="14" Height="14" Margin="12,0,2,0" Foreground="{DynamicResource MutedBrush}" Data="{DynamicResource SearchIcon}" />
+        </TextBox.InnerLeftContent>
+        <TextBox.KeyBindings>
+          <KeyBinding Gesture="Enter" Command="{Binding AddSitesCommand}" />
+        </TextBox.KeyBindings>
+      </TextBox>
+      <Button Grid.Column="1" Classes="plain" Margin="8,0,0,0" MinHeight="38" CornerRadius="8" Content="Ekle" Command="{Binding AddSitesCommand}" />
+    </Grid>
+
+    <!-- Ekleme sonucu, bulunan diğer adresler -->
+    <StackPanel Margin="4,10,4,0" Spacing="8" IsVisible="{Binding HasAddMessage}">
+      <TextBlock TextWrapping="Wrap" FontSize="13" Text="{Binding AddMessage}" Classes="packstatus" Classes.blocked="{Binding AddFailed}" />
+      <ProgressBar IsIndeterminate="True" Height="3" MinHeight="3" Foreground="{DynamicResource BusyBrush}" IsVisible="{Binding IsScanning}" />
+      <ItemsControl ItemsSource="{Binding ScanResults}" IsVisible="{Binding HasScanResults}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:ScanSuggestion">
+            <CheckBox IsChecked="{Binding Selected}" Content="{Binding Domain}" FontSize="13" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <WrapPanel IsVisible="{Binding HasLastAdded}">
+        <Button Classes="plain" Margin="0,0,10,0" Content="Seçilenleri ekle" Command="{Binding AddSuggestionsCommand}" IsVisible="{Binding HasScanResults}" />
+        <Button Classes="link quiet" FontSize="13" Content="Tekrar tara" Command="{Binding ScanCommand}" IsEnabled="{Binding !IsScanning}" />
+        <Button Classes="link quiet" FontSize="13" Margin="8,0,0,0" Content="Herkese öner" Command="{Binding SuggestToEveryoneCommand}" IsVisible="{Binding CanSuggest}"
+                ToolTip.Tip="Bu siteyi GitHub'da herkesin listesine eklenmesi için önerin" />
+      </WrapPanel>
+    </StackPanel>
+
+    <Border Classes="card" Margin="0,12,0,0" Padding="16,8" IsVisible="{Binding CanUndo}">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="{Binding UndoText}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <Button Grid.Column="1" Classes="link" FontSize="13" FontWeight="SemiBold" Content="Geri al" Command="{Binding UndoRemoveCommand}" />
+      </Grid>
+    </Border>
+
+    <TextBlock Classes="section" Text="Açık siteler" IsVisible="{Binding HasOpenSites}" />
+    <Border Classes="card" IsVisible="{Binding HasOpenSites}">
+      <ItemsControl Classes="rows" ItemsSource="{Binding OpenSites}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PackItem">
+              <Border Classes="row">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                <Border Width="30" Height="30" CornerRadius="6" Background="{DynamicResource AvatarBrush}" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Initial}" FontWeight="SemiBold" FontSize="13"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" />
+                </Border>
+                <StackPanel Grid.Column="1" Margin="12,9" VerticalAlignment="Center" Spacing="1">
+                  <TextBlock Text="{Binding Name}" FontSize="14" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="muted" Text="{Binding Subtitle}" FontSize="12" />
+                </StackPanel>
+                <ToggleSwitch Grid.Column="2" IsChecked="{Binding Enabled}" AutomationProperties.Name="{Binding Name}" IsVisible="{Binding !IsCustom}" />
+                <Button Grid.Column="2" Classes="link quiet" Padding="10" IsVisible="{Binding IsCustom}" ToolTip.Tip="Sil" AutomationProperties.Name="Sil"
+                        Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).RemoveSiteCommand}" CommandParameter="{Binding}">
+                  <PathIcon Width="12" Height="12" Data="{DynamicResource CloseIcon}" />
+                </Button>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Border>
+
+    <TextBlock Classes="section" Text="Hazır siteler" IsVisible="{Binding HasReadySites}" />
+    <Border Classes="card" IsVisible="{Binding HasReadySites}">
+      <ItemsControl Classes="rows" ItemsSource="{Binding ReadySites}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PackItem">
+              <Border Classes="row">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                <Border Width="30" Height="30" CornerRadius="6" Background="{DynamicResource AvatarBrush}" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Initial}" FontWeight="SemiBold" FontSize="13"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" />
+                </Border>
+                <StackPanel Grid.Column="1" Margin="12,9" VerticalAlignment="Center" Spacing="1">
+                  <TextBlock Text="{Binding Name}" FontSize="14" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="muted" Text="{Binding Subtitle}" FontSize="12" />
+                </StackPanel>
+                <ToggleSwitch Grid.Column="2" IsChecked="{Binding Enabled}" AutomationProperties.Name="{Binding Name}" IsVisible="{Binding !IsCustom}" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Border>
+
+    <TextBlock Classes="muted" FontSize="13" Margin="4,20,4,0" TextWrapping="Wrap" IsVisible="{Binding NoSiteMatches}"
+               Text="Listede yok. Adresini yazıp Ekle'ye basarak açabilirsiniz." />
+  </StackPanel>
+</UserControl>

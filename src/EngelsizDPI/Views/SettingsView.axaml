@@ -1,0 +1,167 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EngelsizDPI.ViewModels"
+             xmlns:v="using:EngelsizDPI.Views"
+             xmlns:core="using:EngelsizDPI.Core"
+             x:Class="EngelsizDPI.Views.SettingsView"
+             x:DataType="vm:MainViewModel">
+  <StackPanel>
+    <TextBlock Classes="section" Text="Genel" />
+    <Border Classes="card"><StackPanel>
+      <Border Classes="row">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="Tema" VerticalAlignment="Center" />
+          <Border Grid.Column="1" Classes="segments" VerticalAlignment="Center" Margin="0,8">
+            <StackPanel Orientation="Horizontal">
+              <Button Classes="segment" Classes.selected="{Binding IsThemeSystem}" Content="Sistem" Command="{Binding SetThemeCommand}" CommandParameter="system" />
+              <Button Classes="segment" Classes.selected="{Binding IsThemeLight}" Content="Açık" Command="{Binding SetThemeCommand}" CommandParameter="light" />
+              <Button Classes="segment" Classes.selected="{Binding IsThemeDark}" Content="Koyu" Command="{Binding SetThemeCommand}" CommandParameter="dark" />
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Border>
+      <Border Classes="row">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="Windows açılınca başlat" VerticalAlignment="Center" />
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding StartWithWindows}" AutomationProperties.Name="Windows açılınca başlat" />
+        </Grid>
+      </Border>
+      <Border Classes="row">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="Açılışta otomatik bağlan" VerticalAlignment="Center" />
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding ConnectOnLaunch}" AutomationProperties.Name="Açılışta otomatik bağlan" />
+        </Grid>
+      </Border>
+      <Border Classes="row">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center" Margin="0,9,12,9" Spacing="2">
+            <TextBlock Text="Bildirimler" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Bağlantı kopunca ve düzelince haber verir" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding Notifications}" AutomationProperties.Name="Bildirimler" />
+        </Grid>
+      </Border>
+      <Border Classes="row last" IsVisible="{Binding Update.CanCheck}">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center" Margin="0,9,12,9" Spacing="2">
+            <TextBlock Text="Otomatik güncelle" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Yeni sürüm arka planda iner, sonraki açılışta kurulur" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding Update.AutoUpdate}" AutomationProperties.Name="Otomatik güncelle" />
+        </Grid>
+      </Border>
+    </StackPanel></Border>
+
+    <TextBlock Classes="section" Text="Yardım" />
+    <Border Classes="card"><StackPanel>
+      <Border Classes="row">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center" Margin="0,9,12,9" Spacing="2">
+            <TextBlock Text="Sorunu bul" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="İnterneti, DNS'i ve siteleri sırayla kontrol eder" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <Button Classes="plain" FontSize="13" Content="Başlat" Command="{Binding DiagnoseCommand}" IsEnabled="{Binding !IsBusy}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+      <Border Classes="row">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center" Margin="0,9,12,9" Spacing="2">
+            <TextBlock Text="Ayarları yedekle" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Site listeniz ve ayarlarınız bir dosyaya kaydedilir" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <Button Classes="plain" FontSize="13" Content="Kaydet" Click="OnExport" />
+            <Button Classes="plain" FontSize="13" Content="Geri yükle" Click="OnImport" />
+          </StackPanel>
+        </Grid>
+      </Border>
+      <Border Classes="row last">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center" Margin="0,9,12,9" Spacing="2">
+            <TextBlock Text="Sorun bildir" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Doldurulmuş bir form açar; göndermeden önce görürsünüz" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <Button Classes="plain" FontSize="13" Content="Günlük" Command="{Binding OpenLogCommand}" ToolTip.Tip="Sorun bildirirken bu dosyayı ekleyin" />
+            <Button Classes="plain" FontSize="13" Content="Bildir" Command="{Binding ReportProblemCommand}" IsVisible="{Binding CanSuggest}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </StackPanel></Border>
+    <TextBlock Classes="muted" FontSize="13" Margin="4,8,4,0" TextWrapping="Wrap" Text="{Binding SettingsMessage}" IsVisible="{Binding HasSettingsMessage}" />
+
+    <TextBlock Classes="section" Text="Gelişmiş" />
+    <Border Classes="card"><StackPanel>
+      <Border Classes="row" Padding="16,12">
+        <StackPanel Spacing="8">
+          <TextBlock Text="Bağlantı yöntemi" />
+          <Grid ColumnDefinitions="*,Auto">
+            <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" HorizontalAlignment="Stretch"
+                      CornerRadius="6" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="Bağlantı yöntemi">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="core:BypassProfile"><TextBlock Text="{Binding Name}" /></DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Button Grid.Column="1" Classes="plain" Margin="8,0,0,0" Content="Otomatik bul" Command="{Binding AutoFindCommand}"
+                    IsVisible="{Binding !IsSearching}" IsEnabled="{Binding !IsBusy}" />
+            <Button Grid.Column="1" Classes="plain" Margin="8,0,0,0" Content="İptal" Command="{Binding ToggleCommand}" IsVisible="{Binding IsSearching}" />
+          </Grid>
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding SelectedProfile.Description}" IsVisible="{Binding !IsSearching}" />
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding StatusDetail}" IsVisible="{Binding IsSearching}" />
+
+          <!-- Otomatik bul'un denedikleri -->
+          <ItemsControl ItemsSource="{Binding Attempts}" IsVisible="{Binding HasAttempts}" Margin="0,4,0,0">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:MethodAttempt">
+                <Border BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,1,0,0" Padding="0,8">
+                  <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Text="{Binding Name}" FontSize="13" />
+                      <TextBlock Classes="muted" Text="Seçildi" VerticalAlignment="Center" IsVisible="{Binding Chosen}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{Binding Score}" FontSize="13" />
+                    <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Classes="muted" Text="{Binding Sites}" TextWrapping="Wrap" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+      <Border Classes="row">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center" Margin="0,9,12,9" Spacing="2">
+            <TextBlock Text="Her ağ için ayrı yöntem" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Evde ve telefon internetinde çalışan yöntemi ayrı hatırlar" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding RememberNetworks}" AutomationProperties.Name="Her ağ için ayrı yöntem" />
+        </Grid>
+      </Border>
+      <Border Classes="row">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center" Margin="0,9,12,9" Spacing="2">
+            <TextBlock Text="Güvenli DNS" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Site adreslerini Yandex DNS'e, ulaşılamazsa AdGuard'a sorar" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding DnsRedirect}" AutomationProperties.Name="Güvenli DNS" />
+        </Grid>
+      </Border>
+      <Border Classes="row last">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center" Margin="0,9,12,9" Spacing="2">
+            <TextBlock Text="Tüm siteler" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Yöntemi yalnızca listedekilere değil bütün sitelere uygular. Bazı siteler bozulabilir" />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding AllSites}" AutomationProperties.Name="Tüm siteler" />
+        </Grid>
+      </Border>
+    </StackPanel></Border>
+
+    <Grid ColumnDefinitions="*,Auto" Margin="4,14,0,0">
+      <TextBlock Classes="muted" Text="{Binding AppVersion}" VerticalAlignment="Center" />
+      <Button Grid.Column="1" Classes="link quiet" FontSize="12" Content="Neler yeni?" Command="{Binding OpenReleaseNotesCommand}" IsVisible="{Binding CanSuggest}" />
+    </Grid>
+  </StackPanel>
+</UserControl>

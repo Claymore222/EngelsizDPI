@@ -84,13 +84,4 @@ public class WinDivertTests
             Directory.Delete(dir, recursive: true);
         }
     }
-
-    [Fact]
-    public void Describes_filter_in_use_error()
-    {
-        const int code = -2144206838; // Günlükteki "Error opening filter" değeri
-        Assert.Equal("0x8032000A", WinDivertKeepAlive.FormatCode(code));
-        Assert.Contains("yeniden başlatın", WinDivertKeepAlive.Describe(code));
-        Assert.Equal("1058", WinDivertKeepAlive.FormatCode(1058));
-    }
 }

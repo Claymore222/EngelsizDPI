@@ -9,7 +9,7 @@ public sealed record ProblemSnapshot(
     string StatusDetail,
     BypassProfile Profile,
     bool DnsSetting,
-    bool DnsActive,
+    string? DnsServer,
     IReadOnlyList<(string Name, string Result)> Packs,
     int CustomSiteCount,
     string? EngineOutput,
@@ -27,7 +27,7 @@ public static class ProblemReport
     /// <summary>Formdaki "Durum bilgisi" alanının metni.</summary>
     public static string Describe(ProblemSnapshot s, Version appVersion)
     {
-        var dns = !s.DnsSetting ? "kapalı" : s.DnsActive ? "açık" : "açık ama sunucuya ulaşılamadı, normal DNS kullanılıyor";
+        var dns = !s.DnsSetting ? "kapalı" : s.DnsServer is { } server ? $"açık ({server})" : "açık ama sunucuya ulaşılamadı, normal DNS kullanılıyor";
         var text = new StringBuilder()
             .AppendLine($"EngelsizDPI v{appVersion} · {RuntimeInformation.OSDescription.Trim()} ({RuntimeInformation.OSArchitecture})")
             .AppendLine($"Durum: {s.Status} · {s.StatusDetail}")
@@ -44,6 +44,11 @@ public static class ProblemReport
     public static string IssueUrl(string repo, string title, string details) =>
         $"https://github.com/{repo}/issues/new?template={Template}" +
         $"&title={Uri.EscapeDataString(title)}&durum={Uri.EscapeDataString(details)}";
+
+    /// <summary>Kullanıcının eklediği sitelerin adlarını metinden siler (form herkese açık).</summary>
+    public static string HideSites(string text, IEnumerable<string> customSites) =>
+        customSites.OrderByDescending(s => s.Length)
+            .Aggregate(text, (t, site) => t.Replace(site, "özel site", StringComparison.OrdinalIgnoreCase));
 
     private static string Shorten(string text, int max) => text.Length <= max ? text : text[..max] + "…";
 

@@ -56,6 +56,9 @@ public static partial class AutoStart
             Delete(AutostartTask);
             return;
         }
+        // Görev exe'yi UAC sormadan yönetici olarak başlatır. Kurulu olmayan exe kullanıcının yazabildiği bir klasördedir
+        // (İndirilenler); göreve yazılsaydı herhangi bir program onu değiştirip yönetici yetkisi kazanabilirdi.
+        if (!Installer.IsRunningInstalled) throw new InvalidOperationException("bu ayar yalnızca kurulu uygulamada açılabilir.");
         CreateTask(AutostartTask, "Oturum açılışında başlat", CurrentExe(), logonTrigger: true, arguments: "--tray");
     }
 

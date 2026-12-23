@@ -5,30 +5,53 @@ using System.Text;
 
 namespace EngelsizDPI.Core;
 
+/// <summary>Sorguların yönlendirildiği sunucu; standart dışı bir portta yanıt vermelidir.</summary>
+public sealed record DnsServer(string Name, string V4, string V6, int Port);
+
 /// <summary>
-/// "Güvenli DNS": GoodbyeDPI, 53. porttaki bütün DNS sorgularını buraya yönlendirir. Yandex DNS'in standart dışı
-/// portu kullanılır çünkü bazı operatörler 53. porttaki DNS trafiğine araya girip kendileri yanıt verir.
+/// "Güvenli DNS": GoodbyeDPI, 53. porttaki bütün DNS sorgularını buraya yönlendirir. Standart dışı port kullanılır
+/// çünkü bazı operatörler 53. porttaki DNS trafiğine araya girip kendileri yanıt verir.
 ///
-/// Yönlendirme bütün sorguları kapsadığı için bu sunucu düşerse ya da operatör portu kapatırsa bilgisayarda hiçbir
+/// Yönlendirme bütün sorguları kapsadığı için sunucu düşerse ya da operatör portu kapatırsa bilgisayarda hiçbir
 /// alan adı çözülmez. Bu yüzden bağlanmadan önce ve sağlık denetimlerinde sunucuya doğrudan (DNS'e ihtiyaç
-/// duymadan, IP ile) gerçek bir sorgu gönderilip yanıt verdiği doğrulanır.
+/// duymadan, IP ile) gerçek bir sorgu gönderilip yanıt verdiği doğrulanır; vermiyorsa yedeğe geçilir.
 /// </summary>
 public static class SecureDns
 {
-    public const string ServerV4 = "77.88.8.8", ServerV6 = "2a02:6b8::feed:0ff";
-    public const int Port = 1253;
+    /// <summary>
+    /// Tercih sırasıyla. Yedek, AdGuard'ın filtresiz (reklam engellemeyen) sunucusudur; IPv4 adresi 23.12.2026'da
+    /// geliştirici hattında denendi, IPv6 adresi AdGuard'ın sayfasından alındı ve denenmedi.
+    /// </summary>
+    public static readonly IReadOnlyList<DnsServer> Servers =
+    [
+        new("Yandex", "77.88.8.8", "2a02:6b8::feed:0ff", 1253),
+        new("AdGuard", "94.140.14.140", "2a10:50c0::1:ff", 5353),
+    ];
 
     private const string ProbeName = "discord.com";
     private static readonly TimeSpan CacheFor = TimeSpan.FromMinutes(1);
-    private static (DateTime At, bool Ok)? _last;
+    private static (DateTime At, DnsServer? Server)? _last;
 
-    /// <summary>Sunucu yanıt veriyor mu? Sonuç kısa süre önbellekte tutulur (Otomatik bul her yöntemde sormasın).</summary>
-    public static async Task<bool> IsReachableAsync(bool fresh = false, CancellationToken ct = default)
+    /// <summary>
+    /// Yanıt veren sunucuyu bulur; hiçbiri vermiyorsa null. Sonuç kısa süre önbellekte tutulur (Otomatik bul her
+    /// yöntemde sormasın).
+    /// </summary>
+    /// <param name="current">Şu an kullanılan sunucu: çalıştığı sürece değiştirilmez (yalnızca asıl sunucu düzeldi diye bağlantı kesilmez).</param>
+    public static async Task<DnsServer?> FindAsync(DnsServer? current, bool fresh = false, CancellationToken ct = default)
     {
-        if (!fresh && _last is { } last && DateTime.UtcNow - last.At < CacheFor) return last.Ok;
-        var ok = await CanResolveAsync(new IPEndPoint(IPAddress.Parse(ServerV4), Port), ProbeName, TimeSpan.FromSeconds(2), ct);
-        _last = (DateTime.UtcNow, ok);
-        return ok;
+        if (!fresh && _last is { } last && DateTime.UtcNow - last.At < CacheFor) return last.Server;
+        var found = await FindAsync(Servers, current,
+            s => CanResolveAsync(new IPEndPoint(IPAddress.Parse(s.V4), s.Port), ProbeName, TimeSpan.FromSeconds(2), ct));
+        _last = (DateTime.UtcNow, found);
+        return found;
+    }
+
+    /// <summary>Seçim mantığı (yan etkisiz): önce kullanılan sunucu, sonra listedeki sırayla.</summary>
+    public static async Task<DnsServer?> FindAsync(IReadOnlyList<DnsServer> servers, DnsServer? current, Func<DnsServer, Task<bool>> responds)
+    {
+        foreach (var server in servers.OrderBy(s => s == current ? 0 : 1))
+            if (await responds(server)) return server;
+        return null;
     }
 
     /// <summary>Sunucuya A kaydı sorgusu gönderir; iki denemeden birinde başarılı yanıt gelirse true.</summary>

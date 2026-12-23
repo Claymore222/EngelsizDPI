@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EngelsizDPI.ViewModels"
+             xmlns:v="using:EngelsizDPI.Views"
+             xmlns:core="using:EngelsizDPI.Core"
+             x:Class="EngelsizDPI.Views.OnboardingView"
+             x:DataType="vm:MainViewModel">
+  <Grid RowDefinitions="Auto,*,Auto" Margin="20,28,20,20">
+    <StackPanel>
+      <v:LogoMark Width="72" Height="72" State="On" HorizontalAlignment="Center" />
+      <TextBlock Text="Hangi siteler açılsın?" FontSize="22" FontWeight="SemiBold" Margin="0,16,0,0" HorizontalAlignment="Center" />
+      <TextBlock Classes="muted" FontSize="13" Margin="0,4,0,16" TextWrapping="Wrap" TextAlignment="Center"
+                 Text="Sonradan değiştirebilir, listede olmayan bir siteyi de ekleyebilirsiniz." />
+    </StackPanel>
+    <Border Grid.Row="1" Classes="card" ClipToBounds="True">
+      <ScrollViewer>
+        <ItemsControl Classes="rows" ItemsSource="{Binding CatalogPacks}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PackItem">
+              <Border Classes="row">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                <Border Width="30" Height="30" CornerRadius="6" Background="{DynamicResource AvatarBrush}" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Initial}" FontWeight="SemiBold" FontSize="13"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" />
+                </Border>
+                <StackPanel Grid.Column="1" Margin="12,9" VerticalAlignment="Center" Spacing="1">
+                  <TextBlock Text="{Binding Name}" FontSize="14" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="muted" Text="{Binding Subtitle}" FontSize="12" />
+                </StackPanel>
+                <ToggleSwitch Grid.Column="2" IsChecked="{Binding Enabled}" AutomationProperties.Name="{Binding Name}" IsVisible="{Binding !IsCustom}" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Border>
+    <Button Grid.Row="2" Classes="main primary" Margin="0,16,0,0" HorizontalAlignment="Center" Content="Bağlan"
+            Command="{Binding FinishOnboardingCommand}" />
+  </Grid>
+</UserControl>

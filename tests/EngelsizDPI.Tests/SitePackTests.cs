@@ -114,5 +114,5 @@ public sealed class SitePackTests
     [InlineData("reddit", null)]
     [InlineData("", null)]
     public void NormalizeDomain_cleans_user_input(string input, string? expected) =>
-        Assert.Equal(expected, MainViewModel.NormalizeDomain(input));
+        Assert.Equal(expected, SiteInput.Normalize(input));
 }

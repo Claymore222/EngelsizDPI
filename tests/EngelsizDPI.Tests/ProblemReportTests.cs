@@ -5,7 +5,7 @@ namespace EngelsizDPI.Tests;
 public sealed class ProblemReportTests
 {
     private static ProblemSnapshot Snapshot(int customSites = 0, bool dns = true, bool dnsActive = true, string? output = null) => new(
-        "Kısmen açık", "Roblox açılmadı · Otomatik bul'u deneyin", Profiles.Default, dns, dnsActive,
+        "Kısmen açık", "Roblox açılmadı · Otomatik bul'u deneyin", Profiles.Default, dns, dnsActive ? "AdGuard" : null,
         [("Discord", "açık"), ("Roblox", "açılmadı")], customSites, output, null);
 
     [Fact]
@@ -15,7 +15,7 @@ public sealed class ProblemReportTests
         Assert.Contains("EngelsizDPI v1.4.0", text);
         Assert.Contains("Durum: Kısmen açık · Roblox açılmadı", text);
         Assert.Contains("Yöntem: Standart (-5 --set-ttl 5)", text);
-        Assert.Contains("Güvenli DNS: açık", text);
+        Assert.Contains("Güvenli DNS: açık (AdGuard)", text);
         Assert.Contains("Siteler: Discord=açık, Roblox=açılmadı", text);
     }
 

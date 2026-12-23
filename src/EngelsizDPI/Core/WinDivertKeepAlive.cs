@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
@@ -21,9 +20,6 @@ namespace EngelsizDPI.Core;
 [SupportedOSPlatform("windows")]
 internal sealed class WinDivertKeepAlive : IDisposable
 {
-    /// <summary>WFP: "nesne kullanımda" (FWP_E_IN_USE, 0x8032000A).</summary>
-    internal const int FilterInUse = unchecked((int)0x8032000A);
-
     /// <summary>Sürücü kaldırılırken alınan, kısa süre sonra kendiliğinden düzelen hatalar.</summary>
     private static readonly int[] TransientErrors = [1058, 1060, 1072];
 
@@ -144,25 +140,4 @@ internal sealed class WinDivertKeepAlive : IDisposable
             _lib = IntPtr.Zero;
         }
     }
-
-    /// <summary>WinDivert hata kodları için kullanıcıya gösterilecek açıklama.</summary>
-    public static string Describe(int code) => code switch
-    {
-        2 or 3 => "WinDivert sürücü dosyası bulunamadı. Antivirüs programınız silmiş olabilir; " +
-                  $"\"{AppPaths.EngineDir}\" klasörünü antivirüs istisnalarına ekleyin.",
-        5 => "Yönetici izni yok. EngelsizDPI'ı yönetici olarak çalıştırın.",
-        577 => "Windows sürücü imzasını doğrulayamadı. Bir antivirüs (ör. Kaspersky) WinDivert'i engelliyor olabilir.",
-        654 => "Önceki WinDivert sürücüsü tam kaldırılamadı. Bilgisayarı yeniden başlatıp tekrar deneyin.",
-        1058 or 1060 or 1072 => "Önceki WinDivert sürücüsü hâlâ kaldırılıyor. Birkaç saniye sonra tekrar deneyin; " +
-                                "düzelmezse bilgisayarı yeniden başlatın.",
-        1275 => "WinDivert sürücüsü engellendi. Başka sürümde bir WinDivert yüklü olabilir (bilgisayarı yeniden " +
-                "başlatın) ya da antivirüs / Windows 'Bellek bütünlüğü' ayarı sürücüyü engelliyor olabilir.",
-        FilterInUse => "Windows ağ filtresi açılamadı (nesne kullanımda). Bilgisayarı yeniden başlatın; uygulamayı " +
-                       "kapatıp açmak çoğunlukla yetmez.",
-        1753 => "Windows 'Temel Filtreleme Altyapısı' (BFE) servisi çalışmıyor.",
-        _ => $"WinDivert sürücüsü açılamadı: {new Win32Exception(code).Message}",
-    };
-
-    /// <summary>Hata kodunu Windows belgelerinde arandığı biçimde yazar: küçük kodlar onluk, HRESULT'lar onaltılık.</summary>
-    public static string FormatCode(int code) => code < 0 ? $"0x{code:X8}" : code.ToString();
 }

@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using EngelsizDPI.Core;
@@ -19,6 +20,9 @@ public partial class App : Application
     private MainWindow? _window;
     private TrayIcon? _tray;
     private NativeMenuItem? _toggleItem;
+    private NativeMenuItem? _testItem;
+    private NativeMenuItem? _pauseItem;
+    private readonly List<(BypassProfile Method, NativeMenuItem Item)> _methodItems = [];
     private NativeMenuItem? _updateItem;
     private IClassicDesktopStyleApplicationLifetime? _desktop;
     private bool _exiting;
@@ -39,6 +43,7 @@ public partial class App : Application
             AppTheme.Apply(settings.Theme);
             _vm = new MainViewModel(_engine, settings);
             _vm.PropertyChanged += OnViewModelChanged;
+            _vm.NotificationRequested += ShowNotification;
             _window = new MainWindow { DataContext = _vm };
 
             CreateTrayIcon();
@@ -96,6 +101,33 @@ public partial class App : Application
         _toggleItem = new NativeMenuItem(_vm!.ToggleLabel);
         _toggleItem.Click += (_, _) => _vm.ToggleCommand.Execute(null);
 
+        _testItem = new NativeMenuItem("Şimdi test et") { Command = _vm.TestAllCommand, IsEnabled = _vm.CanTest };
+        _pauseItem = new NativeMenuItem("Geçici durdur")
+        {
+            IsEnabled = _vm.CanPause,
+            Menu =
+            [
+                new NativeMenuItem("15 dakika") { Command = _vm.PauseCommand, CommandParameter = "15" },
+                new NativeMenuItem("1 saat") { Command = _vm.PauseCommand, CommandParameter = "60" },
+                new NativeMenuItem("Ben açana kadar") { Command = _vm.PauseCommand, CommandParameter = "0" },
+            ],
+        };
+
+        var methods = new NativeMenu();
+        foreach (var method in _vm.Profiles)
+        {
+            var item = new NativeMenuItem(method.Name) { ToggleType = MenuItemToggleType.Radio, IsChecked = method == _vm.SelectedProfile };
+            item.Click += (_, _) =>
+            {
+                if (!_vm.IsBusy) _vm.SelectedProfile = method;
+                MarkSelectedMethod();
+            };
+            _methodItems.Add((method, item));
+            methods.Add(item);
+        }
+        methods.Add(new NativeMenuItemSeparator());
+        methods.Add(new NativeMenuItem("Otomatik bul") { Command = _vm.AutoFindCommand });
+
         var showItem = new NativeMenuItem("Göster");
         showItem.Click += (_, _) => ShowWindow();
 
@@ -113,7 +145,12 @@ public partial class App : Application
         {
             ToolTipText = "EngelsizDPI — " + _vm.StatusText,
             Icon = CreateStatusIcon(_vm.State),
-            Menu = [_toggleItem, showItem, _updateItem, new NativeMenuItemSeparator(), exitItem],
+            Menu =
+            [
+                showItem, new NativeMenuItemSeparator(),
+                _toggleItem, _pauseItem, _testItem, new NativeMenuItem("Yöntem") { Menu = methods },
+                new NativeMenuItemSeparator(), _updateItem, exitItem,
+            ],
             IsVisible = true,
         };
         _tray.Clicked += (_, _) => ShowWindow();
@@ -134,7 +171,28 @@ public partial class App : Application
             case nameof(MainViewModel.ToggleLabel):
                 _toggleItem!.Header = _vm.ToggleLabel;
                 break;
+            case nameof(MainViewModel.CanTest):
+                _testItem!.IsEnabled = _vm.CanTest;
+                break;
+            case nameof(MainViewModel.CanPause):
+                _pauseItem!.IsEnabled = _vm.CanPause;
+                break;
+            case nameof(MainViewModel.SelectedProfile):
+                MarkSelectedMethod();
+                break;
         }
+    }
+
+    private void MarkSelectedMethod()
+    {
+        foreach (var (method, item) in _methodItems) item.IsChecked = method == _vm!.SelectedProfile;
+    }
+
+    /// <summary>Pencere öndeyse kullanıcı durumu zaten görüyordur; bildirim yalnızca pencere arkadayken ya da gizliyken çıkar.</summary>
+    private void ShowNotification(string title, string text)
+    {
+        if (!OperatingSystem.IsWindows() || _tray is null || _window is { IsVisible: true, IsActive: true }) return;
+        TrayBalloon.Show(_tray, title, text, warning: !_vm!.StateOn);
     }
 
     private void OnUpdateChanged(object? sender, PropertyChangedEventArgs e)
@@ -201,25 +259,16 @@ public partial class App : Application
         _desktop?.Shutdown();
     }
 
-    /// <summary>Tepsi ikonu: logo; zemini durum rengine boyanır (bağlı = kiremit, bağlanıyor = mavi, hata = kırmızı).</summary>
+    /// <summary>Tepsi ikonu: logo; kapının rengi duruma göre değişir.</summary>
     private static WindowIcon CreateStatusIcon(ConnectionState state) => new(DrawStatusIcon(state));
 
-    /// <summary>Tepsi ikonunun görüntüsü (ekran görüntüsü aracı da bunu kullanır).</summary>
-    private static RenderTargetBitmap DrawStatusIcon(ConnectionState state)
+    /// <summary>Tepsi ikonunun görüntüsü (ekran görüntüsü aracı uygulama ikonunu da bununla üretir).</summary>
+    internal static RenderTargetBitmap DrawStatusIcon(ConnectionState state, int size = 64, double thickness = 12)
     {
-        const int size = 64;
+        // Tepsi küçük olduğu için çizgi pencere logosundakinden biraz kalın. Karo iki temada da aynı renktir.
         var bitmap = new RenderTargetBitmap(new PixelSize(size, size));
-        using (var ctx = bitmap.CreateDrawingContext())
-        {
-            var glyph = (Geometry)Current!.FindResource("LogoGlyph")!;
-            // Tepsi küçük olduğu için çizgi pencere logosundakinden biraz kalın.
-            var pen = new Pen(new SolidColorBrush(Palette.OnTile), 12, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
-            using (ctx.PushTransform(Matrix.CreateScale(size / 100.0, size / 100.0)))
-            {
-                ctx.DrawRectangle(new SolidColorBrush(Palette.For(state)), null, new RoundedRect(new Rect(0, 0, 100, 100), 22));
-                ctx.DrawGeometry(null, pen, glyph);
-            }
-        }
+        using var ctx = bitmap.CreateDrawingContext();
+        LogoMark.Draw(ctx, new Size(size, size), state, thickness, null, key => (IBrush)Current!.FindResource(ThemeVariant.Dark, key)!);
         return bitmap;
     }
 }

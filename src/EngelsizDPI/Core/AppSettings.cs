@@ -33,6 +33,16 @@ public sealed class AppSettings
     /// gereksiz parçalama yapacağı için varsayılan kapalıdır.
     /// </summary>
     public bool AllSites { get; set; }
+
+    /// <summary>
+    /// Ağ kimliği → o ağda çalıştığı doğrulanmış yöntem. Evdeki ve telefondaki internet farklı operatörden olabilir;
+    /// ağ değişince doğru yöntem yeniden aranmadan seçilir. Kimlik, Windows'un ağa verdiği rastgele bir GUID'dir.
+    /// </summary>
+    public Dictionary<string, string> NetworkMethods { get; set; } = [];
+    public bool RememberNetworks { get; set; } = true;
+
+    /// <summary>Bağlantı kopunca ve düzelince Windows bildirimi.</summary>
+    public bool Notifications { get; set; } = true;
     public bool ConnectOnLaunch { get; set; } = true;
     public bool AutoUpdate { get; set; } = true;
 
@@ -80,9 +90,37 @@ public sealed class AppSettings
     {
         s.EnabledPacks ??= [];
         s.CustomDomains ??= [];
+        s.NetworkMethods ??= [];
         // Eski dosyalarda yalnızca açık paketler tutuluyordu; o zaman bilinen ve açık olmayanlar kapatılmıştı.
         s.DisabledPacks ??= SitePacks.All.Select(p => p.Id).Except(s.EnabledPacks).ToList();
         return s;
+    }
+
+    private const int MaxNetworks = 50;
+
+    /// <summary>Bu ağda doğrulanmış yöntem; ağ tanınmıyorsa null.</summary>
+    public string? MethodFor(string? network) => network is null ? null : NetworkMethods.GetValueOrDefault(network);
+
+    public bool IsMethodConfirmed(string? network) => network is null ? ProfileConfirmed : NetworkMethods.ContainsKey(network);
+
+    /// <summary>Yöntemi hem genel hem bu ağın yöntemi olarak saklar.</summary>
+    public void ConfirmMethod(string? network, string profileId)
+    {
+        ProfileId = profileId;
+        ProfileConfirmed = true;
+        if (network is null) return;
+        NetworkMethods.Remove(network); // Son kullanılan sona gelsin.
+        while (NetworkMethods.Count >= MaxNetworks) NetworkMethods.Remove(NetworkMethods.Keys.First());
+        NetworkMethods[network] = profileId;
+    }
+
+    /// <summary>
+    /// Bu özellikten önce doğrulanmış yöntem, ilk görülen ağın yöntemi sayılır; güncelleyen kullanıcıda Otomatik bul
+    /// boşuna yeniden çalışmasın.
+    /// </summary>
+    public void AdoptFirstNetwork(string? network)
+    {
+        if (network is not null && ProfileConfirmed && NetworkMethods.Count == 0) NetworkMethods[network] = ProfileId;
     }
 
     public bool IsPackEnabled(SitePack pack) =>

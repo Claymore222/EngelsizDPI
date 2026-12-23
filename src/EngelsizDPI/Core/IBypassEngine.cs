@@ -1,6 +1,8 @@
 namespace EngelsizDPI.Core;
 
-public sealed record EngineOptions(BypassProfile Profile, IReadOnlyList<string> Hosts, bool DnsRedirect);
+/// <param name="Hosts">Yöntemin uygulanacağı alan adları; boşsa bütün siteler.</param>
+/// <param name="Dns">DNS sorgularının yönlendirileceği sunucu; null ise DNS'e dokunulmaz.</param>
+public sealed record EngineOptions(BypassProfile Profile, IReadOnlyList<string> Hosts, DnsServer? Dns);
 
 /// <summary>Platforma özel DPI atlatma motoru (Windows: GoodbyeDPI, ileride macOS: byedpi).</summary>
 public interface IBypassEngine : IDisposable
@@ -21,7 +23,11 @@ public interface IBypassEngine : IDisposable
     Task RemoveConflictsAsync();
 }
 
-public sealed class EngineException(string message) : Exception(message);
+/// <param name="help">Kullanıcıya gösterilecek kısa açıklama ve yapılacaklar.</param>
+public sealed class EngineException(ErrorHelp help) : Exception(help.ToString())
+{
+    public ErrorHelp Help { get; } = help;
+}
 
 public static class EngineFactory
 {

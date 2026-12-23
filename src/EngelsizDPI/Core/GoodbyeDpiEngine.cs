@@ -40,7 +40,7 @@ public sealed class GoodbyeDpiEngine : IBypassEngine
         var driverError = await OpenDriverAsync(ct);
         if (driverError is { } code)
         {
-            Log.Write($"WinDivert açılamadı: hata {WinDivertKeepAlive.FormatCode(code)}");
+            Log.Write($"WinDivert açılamadı: hata {ErrorHelp.FormatCode(code)}");
             throw DriverError(code);
         }
 
@@ -54,10 +54,10 @@ public sealed class GoodbyeDpiEngine : IBypassEngine
         };
         foreach (var arg in options.Profile.Arguments.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             psi.ArgumentList.Add(arg);
-        if (options.DnsRedirect)
+        if (options.Dns is { } dns)
         {
-            foreach (var arg in new[] { "--dns-addr", SecureDns.ServerV4, "--dns-port", $"{SecureDns.Port}",
-                                  "--dnsv6-addr", SecureDns.ServerV6, "--dnsv6-port", $"{SecureDns.Port}" })
+            foreach (var arg in new[] { "--dns-addr", dns.V4, "--dns-port", $"{dns.Port}",
+                                  "--dnsv6-addr", dns.V6, "--dnsv6-port", $"{dns.Port}" })
                 psi.ArgumentList.Add(arg);
         }
         if (options.Hosts.Count > 0)
@@ -69,7 +69,7 @@ public sealed class GoodbyeDpiEngine : IBypassEngine
         Log.Write($"GoodbyeDPI başlatılıyor ({options.Profile.Name}): {string.Join(' ', psi.ArgumentList)}");
         lock (_output) _output.Clear();
 
-        var process = Process.Start(psi) ?? throw new EngineException("GoodbyeDPI başlatılamadı.");
+        var process = Process.Start(psi) ?? throw new EngineException(ErrorHelp.EngineExited(null));
         _job.Assign(process);
         // Çıktı okunmazsa pipe tamponu dolduğunda süreç kilitlenir. GoodbyeDPI çıktısı tamponlandığı için
         // satırlar genellikle süreç kapanırken toplu gelir; hata ayıklama için günlüğe yazılır.
@@ -81,6 +81,21 @@ public sealed class GoodbyeDpiEngine : IBypassEngine
         process.Exited += OnProcessExited;
         _process = process;
 
+        try
+        {
+            await ConfirmStartedAsync(process, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            // Kullanıcı bağlanırken vazgeçti: yarım kalan süreç arkada çalışmaya devam etmesin.
+            await StopAsync();
+            throw;
+        }
+    }
+
+    /// <summary>Süreç ayakta mı ve filtresi gerçekten açıldı mı? Değilse süreci durdurup nedenini bildirir.</summary>
+    private async Task ConfirmStartedAsync(Process process, CancellationToken ct)
+    {
         // WinDivert sürücüsü açılamazsa (antivirüs, uyumsuz sürüm) GoodbyeDPI hata verip kapanır.
         await Task.Delay(1500, ct);
         // Filtresini açamayan GoodbyeDPI ise 20 saniye daha ayakta kalır; o yüzden filtre sürücüye sorulur.
@@ -92,7 +107,7 @@ public sealed class GoodbyeDpiEngine : IBypassEngine
             _process = null;
             process.WaitForExit(); // Kalan çıktının okunmasını bekler.
             Log.Write($"GoodbyeDPI hemen kapandı, çıkış kodu {process.ExitCode}");
-            throw new EngineException("GoodbyeDPI hemen kapandı: " + (LastOutputLine() ?? $"çıkış kodu {process.ExitCode}"));
+            throw new EngineException(ErrorHelp.EngineExited(LastOutputLine() ?? $"çıkış kodu {process.ExitCode}"));
         }
         if (filter == FilterState.Missing)
         {
@@ -100,16 +115,15 @@ public sealed class GoodbyeDpiEngine : IBypassEngine
             await StopAsync();
             var filterError = await Task.Run(_driver.ProbeFilter, ct);
             Log.Write("GoodbyeDPI filtresini açamadı, durduruldu (deneme filtresi: " +
-                      (filterError is { } e ? $"hata {WinDivertKeepAlive.FormatCode(e)})" : "açıldı)"));
+                      (filterError is { } e ? $"hata {ErrorHelp.FormatCode(e)})" : "açıldı)"));
             throw filterError is { } error
                 ? DriverError(error)
-                : new EngineException("GoodbyeDPI ağ filtresini açamadı. Tekrar bağlanmayı deneyin; düzelmezse bilgisayarı yeniden başlatın.");
+                : new EngineException(ErrorHelp.FilterMissing);
         }
         Log.Write(filter == FilterState.Open ? "GoodbyeDPI çalışıyor" : "GoodbyeDPI çalışıyor (filtresi denetlenemedi)");
     }
 
-    private static EngineException DriverError(int code) =>
-        new(WinDivertKeepAlive.Describe(code) + $" (hata kodu {WinDivertKeepAlive.FormatCode(code)})");
+    private static EngineException DriverError(int code) => new(ErrorHelp.ForDriver(code));
 
     private async Task<int?> OpenDriverAsync(CancellationToken ct)
     {
