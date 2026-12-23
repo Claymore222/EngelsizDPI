@@ -34,6 +34,9 @@ public sealed partial class PackItem(SitePack pack, bool enabled, bool isCustom 
         Status = result == SiteResult.Open ? PackStatus.Open : PackStatus.Blocked;
     }
 
+    /// <summary>Liste yeniden kurulunca eski satırın test durumunu alır.</summary>
+    public void CopyStatus(PackItem old) => (LastResult, Status) = (old.LastResult, old.Status);
+
     public bool Matches(string query) =>
         query.Length == 0 ||
         Pack.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||

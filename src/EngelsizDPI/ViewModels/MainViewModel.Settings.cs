@@ -173,7 +173,7 @@ public sealed partial class MainViewModel
             await RunAsync(async ct =>
             {
                 var online = await _services.IsOnlineAsync(ct);
-                await Task.Run(RefreshConflicts, ct);
+                ShowConflicts(await Task.Run(_engine.DetectConflicts, ct));
                 var dns = online && DnsRedirect ? await _services.FindDnsAsync(_activeDns, fresh: true, ct) : null;
                 var active = ActivePacks();
                 var results = online ? await _services.TestAsync(active.Select(p => p.Pack), ct) : [];
@@ -214,9 +214,10 @@ public sealed partial class MainViewModel
         if (wasConnected) await ConnectAsync();
     }
 
-    private void RefreshConflicts()
+    private void RefreshConflicts() => ShowConflicts(_engine?.DetectConflicts() ?? []);
+
+    private void ShowConflicts(IReadOnlyList<string> conflicts)
     {
-        var conflicts = _engine?.DetectConflicts() ?? [];
         ConflictText = conflicts.Count == 0 ? null : string.Join(" ", conflicts);
     }
 

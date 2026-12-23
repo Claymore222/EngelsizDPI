@@ -45,17 +45,17 @@ public sealed partial class MainViewModel
     public bool HasLastAdded => LastAddedDomain is not null;
     public bool CanUndo => UndoText is not null;
 
-    private void RebuildPacks()
+    internal void RebuildPacks()
     {
         // Durumlar korunur: liste arka planda yenilenince ekrandaki "Açık" yazıları kaybolmasın.
-        var statuses = Packs.ToDictionary(p => p.Pack.Id, p => p.Status);
+        var previous = Packs.ToDictionary(p => p.Pack.Id);
         foreach (var item in Packs) item.PropertyChanged -= OnPackChanged;
         Packs.Clear();
         foreach (var pack in SitePacks.All) Packs.Add(new PackItem(pack, _settings.IsPackEnabled(pack)));
         foreach (var domain in _settings.CustomDomains) Packs.Add(PackItem.Custom(domain));
         foreach (var item in Packs)
         {
-            if (item.Enabled && statuses.TryGetValue(item.Pack.Id, out var status)) item.Status = status;
+            if (item.Enabled && previous.TryGetValue(item.Pack.Id, out var old)) item.CopyStatus(old);
             item.PropertyChanged += OnPackChanged;
         }
         Fill(CatalogPacks, Packs.Where(p => !p.IsCustom));
@@ -144,10 +144,11 @@ public sealed partial class MainViewModel
         AddCustom(added);
         _settings.Save();
         AddMessage = added.Count == 1 ? $"{added[0]} eklendi." : $"{added.Count} site eklendi.";
-        if (!IsConnected) return;
+        // Bağlanma sürüyorsa liste çoktan kurulmuştur; yeni site için sıraya girilip bir kez daha bağlanılır.
+        if (!WantsConnection) return;
 
         await ReconnectAsync();
-        if (LastAddedDomain is not null) await ScanAsync();
+        if (LastAddedDomain is not null && IsConnected) await ScanAsync();
     }
 
     private void AddCustom(IEnumerable<string> domains)

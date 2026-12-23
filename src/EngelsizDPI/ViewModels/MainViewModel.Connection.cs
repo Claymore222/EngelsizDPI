@@ -39,6 +39,8 @@ public sealed partial class MainViewModel
     /// <summary>Çalışan motorun DNS sorgularını yönlendirdiği sunucu; yönlendirme yoksa null.</summary>
     private DnsServer? _activeDns;
     private string? _networkId;
+    /// <summary>Kullanıcının son yöntem seçiminin kaydı; bağlanma bunu bekler ki seçim eski kayıtla ezilmesin.</summary>
+    private Task _choosing = Task.CompletedTask;
 
     [ObservableProperty] private BypassProfile _selectedProfile;
     [ObservableProperty] private string? _lastTestText;
@@ -140,8 +142,11 @@ public sealed partial class MainViewModel
             var opened = await ConnectCoreAsync(SelectedProfile, ct);
             await ConfirmProfileAsync(opened, ct);
         });
-        _problemAnnounced = State is ConnectionState.Warning or ConnectionState.Error; // Kullanıcı zaten ekranda gördü.
+        MarkSeen();
     }
+
+    /// <summary>Kullanıcının başlattığı işlemin sonucu ekranda görünür; sonradan ayrıca bildirilmez.</summary>
+    private void MarkSeen() => _problemAnnounced = State is ConnectionState.Warning or ConnectionState.Error;
 
     /// <summary>Bağlantıyı bir süreliğine kapatır; süre dolunca kendiliğinden açılır.</summary>
     /// <param name="minutes">"0": kullanıcı açana kadar.</param>
@@ -162,12 +167,14 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private Task AutoFindAsync() => _engine is null ? Task.CompletedTask : RunAsync(async ct =>
     {
+        await _choosing;
+        await ReadNetworkAsync(); // Sonuç doğru ağa kaydedilsin.
         var original = SelectedProfile;
         var wasConnected = IsConnected;
         try
         {
             await AutoFindCoreAsync(ct);
-            _problemAnnounced = State is ConnectionState.Warning or ConnectionState.Error;
+            MarkSeen();
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested && wasConnected && _stopRequests == 0)
         {
@@ -189,7 +196,9 @@ public sealed partial class MainViewModel
             var packs = ActivePacks();
             foreach (var p in packs) p.Status = PackStatus.Testing;
             await MeasureAsync(packs, ct);
-            if (_engine.IsRunning) ShowResults();
+            if (!_engine.IsRunning) return;
+            ShowResults();
+            MarkSeen();
         });
     }
 
@@ -225,9 +234,8 @@ public sealed partial class MainViewModel
             await _services.ApplyPinsAsync(_settings.BuildPinList(SitePacks.All), ct);
 
             if (busyText is null) StatusDetail = "Siteler test ediliyor";
-            var active = ActivePacks();
-            await MeasureAsync(active, ct);
-            Log.Write($"Test ({profile.Name}): " + string.Join(", ", active.Select(p => $"{p.LogName}={(p.IsOpen ? "açık" : "kapalı")}")));
+            await MeasureAsync(ActivePacks(), ct);
+            Log.Write($"Test ({profile.Name}): " + string.Join(", ", ActivePacks().Select(p => $"{p.LogName}={(p.IsOpen ? "açık" : "kapalı")}")));
 
             // Motor testler sürerken kapandıysa sonuçlar anlamsızdır.
             if (!_engine.IsRunning) throw new EngineException(ErrorHelp.EngineExited(_engine.LastOutputLine()));
@@ -284,7 +292,10 @@ public sealed partial class MainViewModel
     private async Task MeasureAsync(List<PackItem> packs, CancellationToken ct)
     {
         var results = await _services.TestAsync(packs.Select(p => p.Pack), ct);
-        foreach (var p in packs) p.SetResult(results[p.Pack]);
+        // Test sürerken site listesi arka planda yenilenmiş ve satırlar değişmiş olabilir; sonuç kimliğe göre yazılır.
+        var byId = results.ToDictionary(r => r.Key.Id, r => r.Value);
+        foreach (var p in ActivePacks())
+            if (byId.TryGetValue(p.Pack.Id, out var result)) p.SetResult(result);
         _lastTestAt = _services.UtcNow;
         LastTestText = "Son test: az önce";
     }
@@ -292,8 +303,9 @@ public sealed partial class MainViewModel
     /// <summary>Site durumlarını ana duruma yansıtır; açık site sayısını döner.</summary>
     private int ShowResults()
     {
-        var active = ActivePacks();
-        var closed = active.Where(p => !p.IsOpen).ToList();
+        // Henüz test edilmemiş satırlar (listeye az önce eklenen) kapalı sayılmaz.
+        var active = ActivePacks().Where(p => p.IsOpen || p.IsBlocked).ToList();
+        var closed = active.Where(p => p.IsBlocked).ToList();
         if (closed.Count == 0)
         {
             SetState(ConnectionState.On, "Bağlı", OpenText(_services.UtcNow));
@@ -315,8 +327,24 @@ public sealed partial class MainViewModel
     partial void OnSelectedProfileChanged(BypassProfile value)
     {
         if (_loading || value is null) return;
-        _settings.ConfirmMethod(_networkId, value.Id); // Kullanıcının kendi seçimi; Otomatik bul onu ezmesin.
+        _choosing = ConfirmChoiceAsync(value);
+    }
+
+    /// <summary>
+    /// Kullanıcının seçtiği yöntemi şu an bağlı olunan ağa kaydeder. Ağ burada yeniden okunur: bağlı değilken henüz
+    /// bilinmez ya da eskimiş olur ve seçim, ağın eski yöntemiyle geri alınırdı.
+    /// </summary>
+    private async Task ConfirmChoiceAsync(BypassProfile method)
+    {
+        await ReadNetworkAsync();
+        _settings.ConfirmMethod(_networkId, method.Id);
         SaveAndReconnect();
+    }
+
+    private async Task ReadNetworkAsync()
+    {
+        _networkId = RememberNetworks ? await _services.GetNetworkIdAsync() : null;
+        _settings.AdoptFirstNetwork(_networkId);
     }
 
     /// <summary>Yöntemi kullanıcı seçmiş gibi kaydetmeden değiştirir.</summary>
@@ -330,8 +358,8 @@ public sealed partial class MainViewModel
     /// <summary>Bağlı olunan ağı öğrenir ve o ağda doğrulanmış yöntem varsa ona geçer; yöntem değiştiyse true.</summary>
     private async Task<bool> UseNetworkMethodAsync()
     {
-        _networkId = RememberNetworks ? await _services.GetNetworkIdAsync() : null;
-        _settings.AdoptFirstNetwork(_networkId);
+        await _choosing;
+        await ReadNetworkAsync();
         // Ağ okunamıyorsa ya da ilk kez görülüyorsa seçili yöntemle devam edilir.
         if (_settings.MethodFor(_networkId) is not { } id || Core.Profiles.ById(id) is var method && method == SelectedProfile) return false;
         Log.Write($"Bu ağ için hatırlanan yöntem: {method.Name}");
@@ -548,7 +576,9 @@ public sealed partial class MainViewModel
 
         Log.Write($"Sağlık denetimi ({reason}): {string.Join(", ", lost.Select(p => p.LogName))} kapandı, yeniden bağlanılıyor");
         // Motor başlatılamadıysa sorun yöntemde değildir; Otomatik bul çözmez.
-        if (await ConnectCoreAsync(SelectedProfile, ct) < 0 || lost.All(p => p.IsOpen)) return;
+        if (await ConnectCoreAsync(SelectedProfile, ct) < 0) return;
+        var lostIds = lost.Select(p => p.Pack.Id).ToHashSet();
+        if (!ActivePacks().Any(p => p.IsBlocked && lostIds.Contains(p.Pack.Id))) return;
         // Yeniden bağlanırken internet gittiyse yöntemleri denemek boşunadır.
         if (!await _services.IsOnlineAsync(ct)) return;
 
@@ -622,6 +652,8 @@ public sealed partial class MainViewModel
     private Task ReconnectAsync() => RunAsync(async ct =>
     {
         // Beklerken bağlantı kesilmiş ya da hata almış olabilir; o zaman yeniden başlatılmaz.
-        if (IsConnected) await ConnectCoreAsync(SelectedProfile, ct);
+        if (!IsConnected) return;
+        await ConnectCoreAsync(SelectedProfile, ct);
+        MarkSeen();
     });
 }

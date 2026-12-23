@@ -320,4 +320,75 @@ public sealed class ConnectionTests
         Assert.Single(_engine.Starts);
         Assert.Equal(3, vm.VisiblePacks.Count);
     }
+
+    [Fact]
+    public async Task Method_picked_while_disconnected_is_kept()
+    {
+        _net.Network = "ev";
+        _settings.NetworkMethods["ev"] = Profiles.All[0].Id;
+        var vm = Create();
+        vm.SelectedProfile = vm.Profiles[1];
+        await vm.ConnectAsync();
+        Assert.Equal(vm.Profiles[1], vm.SelectedProfile);
+        Assert.Equal(vm.Profiles[1], Assert.Single(_engine.Starts).Profile);
+        Assert.Equal(vm.Profiles[1].Id, _settings.NetworkMethods["ev"]);
+    }
+
+    [Fact]
+    public async Task Search_started_while_disconnected_is_remembered_for_the_network()
+    {
+        _net.Network = "ev";
+        _settings.NetworkMethods["ev"] = Profiles.All[0].Id;
+        var vm = Create();
+        _net.Result = _ => _engine.Starts[^1].Profile == vm.Profiles[2] ? SiteResult.Open : SiteResult.Reset;
+        await vm.AutoFindCommand.ExecuteAsync(null);
+        var starts = _engine.Starts.Count;
+        await vm.HealthCheckAsync("test");
+        Assert.Equal(vm.Profiles[2], vm.SelectedProfile);
+        Assert.Equal(starts, _engine.Starts.Count);
+    }
+
+    [Fact]
+    public async Task List_refresh_during_tests_does_not_lose_results()
+    {
+        _net.HoldTests = new();
+        var vm = Create();
+        var connecting = vm.ConnectAsync();
+        vm.RebuildPacks(); // Arka planda yeni site listesi geldi.
+        Assert.All(vm.VisiblePacks, p => Assert.True(p.IsTesting));
+        _net.HoldTests.SetResult();
+        await connecting;
+        Assert.Equal(ConnectionState.On, vm.State);
+        Assert.All(vm.VisiblePacks, p => Assert.True(p.IsOpen));
+    }
+
+    [Fact]
+    public async Task Site_added_while_connecting_is_applied()
+    {
+        _net.HoldTests = new();
+        var vm = Create();
+        var connecting = vm.ConnectAsync();
+        vm.SiteQuery = "ornek1.com ornek2.com";
+        var adding = vm.AddSitesCommand.ExecuteAsync(null);
+        _net.HoldTests.SetResult();
+        await Task.WhenAll(connecting, adding);
+        Assert.Contains("ornek1.com", _engine.Starts[^1].Hosts);
+        Assert.Equal(ConnectionState.On, vm.State);
+    }
+
+    [Fact]
+    public async Task Changes_made_by_the_user_are_not_notified()
+    {
+        var vm = await CreateConnected();
+        _net.Result = p => p.Id.StartsWith("custom:") ? SiteResult.Timeout : SiteResult.Open;
+        vm.SiteQuery = "ornek1.com ornek2.com";
+        await vm.AddSitesCommand.ExecuteAsync(null);
+        Assert.Equal(ConnectionState.Warning, vm.State);
+        await vm.HealthCheckAsync("test");
+
+        foreach (var site in vm.Packs.Where(p => p.IsCustom).ToList()) vm.RemoveSiteCommand.Execute(site);
+        Assert.Equal(ConnectionState.On, vm.State);
+        await vm.HealthCheckAsync("test");
+        Assert.Empty(_notifications);
+    }
 }
