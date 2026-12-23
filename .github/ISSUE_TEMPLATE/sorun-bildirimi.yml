@@ -39,5 +39,5 @@ body:
   - type: markdown
     attributes:
       value: |
-        **Günlük dosyası (isteğe bağlı):** Uygulamanın altındaki **Günlük** düğmesi dosyayı açar. Dosyayı bu
-        sayfaya sürükleyip bırakabilirsiniz. İçinde eklediğiniz sitelerin adları da görünür; istemiyorsanız eklemeyin.
+        **Günlük dosyası (isteğe bağlı):** Uygulamada Ayarlar'daki **Günlük** düğmesi dosyayı açar. Dosyayı bu
+        sayfaya sürükleyip bırakabilirsiniz. v1.5.0'dan önce yazılmış satırlarda eklediğiniz sitelerin adları görünebilir; istemiyorsanız eklemeyin.

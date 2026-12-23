@@ -47,8 +47,9 @@ GoodbyeDPI, [WinDivert](https://github.com/basil00/WinDivert) çekirdek sürüc�
 - DPI cihazına ulaşan ama sunucuya ulaşmayan **sahte paketler** gönderir: düşük TTL (`--set-ttl`), yanlış
   sağlama toplamı (`--wrong-chksum`) ya da yanlış sıra numarası (`--wrong-seq`). DPI cihazı sahte paketi
   gerçek sanar ve oturumu yanlış izler.
-- `--dns-addr/--dns-port` ile 53. porttaki UDP DNS sorgularını **Yandex DNS'in 1253 portuna**
-  (`77.88.8.8`, IPv6 `2a02:6b8::feed:0ff`) yönlendirir. Operatör standart dışı portu ele geçirmez.
+- `--dns-addr/--dns-port` ile 53. porttaki UDP DNS sorgularını standart dışı bir porta yönlendirir: **Yandex DNS,
+  1253** (`77.88.8.8`, IPv6 `2a02:6b8::feed:0ff`), o yanıt vermezse **AdGuard'ın filtresiz sunucusu, 5353**
+  (`94.140.14.140`, IPv6 `2a10:50c0::1:ff`). Operatör standart dışı portu ele geçirmez. Liste: `SecureDns.Servers`.
 
 Trafik başka bir sunucudan geçmez, bu yüzden hız kaybı olmaz.
 
@@ -93,7 +94,8 @@ bağlantılar UDP'dir; şu an bunlara dokunulmuyor (şimdilik operatörler bunla
 | DPI motoru | GoodbyeDPI v0.2.3rc3 + WinDivert 2.2 (`src/EngelsizDPI/Engine/win-x64/`, exe'ye gömülü) |
 | Test | xunit.v3 4.0.1, Microsoft Testing Platform (`global.json`) |
 | Yayın | Tek dosya, self-contained `win-x64` exe (yalnızca `-r` verilince) |
-| CI | GitHub Actions: `v*` etiketi → test → publish → SHA-256 → Release |
+| Başlatıcı | `EngelsizDPI.Launcher`: Native AOT (yayında Visual Studio C++ araçları gerekir) |
+| CI | Her push: test + yayın derlemesi (`test.yml`). `v*` etiketi: test → publish → SHA-256 → Release (`release.yml`) |
 
 ---
 
@@ -103,9 +105,11 @@ bağlantılar UDP'dir; şu an bunlara dokunulmuyor (şimdilik operatörler bunla
 EngelsizDPI.slnx
 global.json                       Test çalıştırıcısı: Microsoft.Testing.Platform
 packs/packs.json                  Hazır site paketleri (uzaktan güncellenir, exe'ye de gömülür)
+.github/workflows/test.yml        Her push'ta test ve yayın derlemesi (packs.json hataları da burada yakalanır)
 .github/workflows/release.yml     Sürüm yayını
 .github/ISSUE_TEMPLATE/site-onerisi.yml   "Herkese öner" düğmesinin açtığı form
 .github/ISSUE_TEMPLATE/sorun-bildirimi.yml "Sorun bildir" düğmesinin açtığı form
+src/EngelsizDPI.Launcher/         Uygulamayı temiz ortam değişkenleriyle açan küçük yerel exe (bkz. §6)
 src/EngelsizDPI/
   Program.cs                      Giriş noktası: yetki, kurulum, tek kopya, bekleyen güncelleme
   App.axaml(.cs)                  Tema kaynakları, tepsi ikonu, uygulama yaşam döngüsü
@@ -113,6 +117,7 @@ src/EngelsizDPI/
   Core/
     Elevation.cs                  Yönetici yetkisi: Launch görevi ya da UAC
     AutoStart.cs                  Zamanlanmış görevler (Launch, Autostart)
+    AppLauncher.cs                Gömülü başlatıcıyı kurulum klasörüne çıkarır
     Installer.cs                  Kendini kurma, kaldırma, kısayollar, Uninstall kaydı
     StartupHealth.cs              Bozuk sürüm tespiti: üst üste açılamayan sürümden geri dönüş
     NativeExtraction.cs           Yerel kütüphaneleri %TEMP% yerine Program Files altına çıkarmak için yeniden başlatma
@@ -121,8 +126,16 @@ src/EngelsizDPI/
     WinDivertHandles.cs           Açık WinDivert handle'larını listeler: GoodbyeDPI'ın filtresi gerçekten açık mı
     KillOnCloseJob.cs             Job Object: uygulama ölünce goodbyedpi da ölür
     IBypassEngine.cs              Motor arayüzü + EngineFactory
-    ConnectivityTester.cs         Sitenin gerçekten açılıp açılmadığını ölçer
-    SecureDns.cs                  Güvenli DNS sunucusu sabitleri, sunucuyu sınama, internet var mı kontrolü
+    ErrorHelp.cs                  Hata: kısa başlık + "Ne yapmalıyım?" adımları (sürücü hata kodları burada)
+    ConnectivityTester.cs         Sitenin açılıp açılmadığını ve açılmıyorsa nedenini ölçer (SiteResult)
+    ConnectionServices.cs         Bağlantı akışının ağa dokunduğu yerler; testlerde taklidi kullanılır
+    Diagnosis.cs                  "Sorunu bul" ölçümlerini sade dille açıklar (yan etkisiz)
+    NetworkIdentity.cs            Bağlı olunan ağın Windows kimliği (ağa göre yöntem için)
+    SecureDns.cs                  Güvenli DNS sunucuları (asıl + yedek), sınama, internet var mı kontrolü
+    DnsPins.cs                    UDP DNS'te çözülmeyen adları hosts dosyasına yazar
+    TrayBalloon.cs                Windows bildirimi
+    SettingsBackup.cs             Ayar yedeği: dışa aktarma ve doğrulayarak geri yükleme
+    SiteInput.cs, TimeText.cs     Site girdisini ayıklama, süreleri yazma
     ProblemReport.cs              "Sorun bildir": durum metni ve önceden doldurulmuş GitHub form adresi
     Profiles.cs                   Yöntemler
     MethodFinder.cs               Otomatik bul'un karar mantığı (yan etkisiz)
@@ -132,11 +145,17 @@ src/EngelsizDPI/
     UpdateService.cs              GitHub Releases'ten kendini güncelleme
     AppSettings.cs                Ayarlar + AppPaths (tüm dosya yolları)
     AppTheme.cs, Log.cs, Shell.cs
-  ViewModels/MainViewModel.cs     Bağlantı durumu, site listesi, katalog, ayarlar, otomatik bul
+  ViewModels/MainViewModel.cs     Durum, sekmeler, ilk açılış
+  ViewModels/MainViewModel.Connection.cs  Bağlanma, iptal, durdurma, Otomatik bul, sağlık denetimi
+  ViewModels/MainViewModel.Sites.cs       Site listesi, ekleme, silme/geri alma, tarama
+  ViewModels/MainViewModel.Settings.cs    Ayarlar, yedekleme, Sorunu bul, sorun bildirme
+  ViewModels/PackItem.cs          Liste satırları
   ViewModels/UpdateViewModel.cs   Güncelleme bandı ve tepsi öğesi
   Views/MainWindow.axaml(.cs)     Tek pencere; kapatınca tepsiye gizlenir
-  Views/Converters.cs             Tepsi renkleri (Palette) ve dönüştürücüler
-tests/EngelsizDPI.Tests/          Installer, SitePack, UpdateService testleri
+  Views/HomeView, SitesView, SettingsView, OnboardingView   Sekmeler ve ilk açılış ekranı
+  Views/LogoMark.cs               Logo ve durum animasyonu (pencere, tepsi ve ikon aynı çizimi kullanır)
+  Views/Styles.axaml              Ortak stiller
+tests/EngelsizDPI.Tests/          Testler; Fakes.cs motor ve ağ taklitleri
 tools/Screenshot/                 Arayüzü ekransız render edip PNG kaydeder
 ```
 
@@ -152,7 +171,8 @@ Kullanıcı exe'yi açar (asInvoker, yönetici değil)
  └─ Program.Main → (--from-task argümanı ayıklanır) → Elevation.Elevate(args, fromTask)
      ├─ Argüman yok + (kurulu kopyanın kendisi ya da kurulu sürüm güncel ve bozuk değil)
      │  + "EngelsizDPI\Launch-<SID>" görevi var
-     │    → schtasks /run → görev exe'yi --from-task ile yönetici olarak başlatır (UAC YOK)
+     │    → schtasks /run → görev EngelsizDPI.Launcher.exe'yi, o da exe'yi --from-task ile yönetici olarak
+     │      başlatır (UAC YOK). Görevin açacağı dosya silinmişse görev denenmez, UAC sorulur
      ├─ --from-task ile gelip yine yönetici değilse (hesap artık yönetici değil)
      │    → görev tekrar çalıştırılmaz (sonsuz döngü olurdu), UAC sorulur
      └─ Aksi halde → runas ile UAC sorulur (ilk kurulumda bir kez)
@@ -219,6 +239,7 @@ Tüm yollar `Core/AppSettings.cs` içindeki `AppPaths`, `Installer` ve `UpdateSe
 | Ne | Yol | Kim yazabilir |
 |---|---|---|
 | Kurulu exe | `C:\Program Files\EngelsizDPI\EngelsizDPI.exe` | Yalnızca yönetici |
+| Başlatıcı | `C:\Program Files\EngelsizDPI\EngelsizDPI.Launcher.exe` | Yalnızca yönetici |
 | Motor dosyaları (kuruluyken) | `C:\Program Files\EngelsizDPI\engine\` | Yalnızca yönetici |
 | İndirilen güncellemeler (kuruluyken) | `C:\Program Files\EngelsizDPI\updates\` | Yalnızca yönetici |
 | Yerel kütüphaneler (SkiaSharp, HarfBuzz, ANGLE) | `C:\Program Files\EngelsizDPI\runtime\EngelsizDPI\<özet>\` | Yalnızca yönetici |
@@ -254,11 +275,16 @@ altındadır. Aynı sebeple:
 - **Windows araçları tam yolla çağrılır** (`SystemTools`). Yalnızca ad verilirse Windows önce exe'nin kendi klasörüne
   bakar; ilk kurulumda bu İndirilenler'dir. Kaldırmadaki `cmd` ayrıca `/d` ile (kullanıcının AutoRun komutu
   çalışmasın) ve System32'de başlatılır.
-- **.NET başlangıç kancaları** (`DOTNET_STARTUP_HOOKS`) yayın derlemesinde kapalıdır (`StartupHookSupport=false`).
-  Görev kullanıcının ortam değişkenleriyle başladığı için açık kalsaydı, `Main`'den önce yönetici sürecine kod
-  yüklenebilirdi. **Eksik kalan:** .NET çalışma zamanı başka ortam değişkenlerini de `Main`'den önce okur ve bunlar
-  proje ayarıyla kapatılamaz. Tam çözüm, bu değişkenleri temizleyip asıl exe'yi başlatan küçük bir yerel (.NET
-  çalışma zamanı kullanmayan) başlatıcıdır; görev onu çalıştırmalıdır. Henüz yapılmadı.
+- **Başlatıcı** (`EngelsizDPI.Launcher.exe`): Görev, kullanıcının kayıt defterindeki ortam değişkenleriyle başlar ve
+  .NET bazılarında yazan DLL'i (`CORECLR_PROFILER` vb.) `Main`'den önce yükler. Bu yüzden görevler, kurulum sonrası
+  açılış ve kurulu kopyanın UAC isteği uygulamayı doğrudan değil, .NET çalışma zamanı kullanmayan bu küçük exe ile
+  açar. Başlatıcı ortamı boşaltır, yalnızca bilinen kullanıcı/klasör değişkenlerini geçirir, sistem yollarını
+  Windows'tan okur ve `DOTNET_BUNDLE_EXTRACT_BASE_DIR`'i ayarlar (böylece `NativeExtraction` ikinci kez başlatmaz).
+  Ana exe'ye gömülüdür (yalnızca yayında), kurulumda ve her açılışta değiştiyse yeniden yazılır. Yoksa ya da
+  yazılamadıysa görevler ana exe'yi çalıştırır. `DOTNET_STARTUP_HOOKS` ayrıca kapalıdır (`StartupHookSupport=false`).
+  **Kalan sınır:** kurulmamış exe ilk kez açılırken (UAC onayıyla) kullanıcının ortamıyla çalışır.
+- **"Windows açılınca başlat" yalnızca kurulu kopyada açılır.** İndirilenler'deki exe göreve yazılsaydı onu
+  değiştiren her program yönetici olurdu.
 - **Kalan bilinen nokta:** Ayarlar ve paket önbelleği kullanıcıya özel olduğu için `%AppData%\EngelsizDPI`
   altındadır ve yönetici süreci oraya yazar. Kötü niyetli bir program oraya bağlantı koyup yazmayı başka yere
   yönlendirebilir; yazılan içerik (JSON ayarlar) ve dosya adları sabit olduğu için etkisi sınırlıdır. Okunan
@@ -290,7 +316,7 @@ gizli bir `cmd` bırakılır.
    diskteki kopya farklıysa yazılır; kilitli `.sys` mevcut kopyayla kullanılır.
 3. Etkin alan adları `hosts.txt`'ye yazılır.
 4. **WinDivertKeepAlive** sürücüyü açar (aşağıya bakın). Açılamazsa goodbyedpi hiç başlatılmaz; Windows hata
-   kodu `WinDivertKeepAlive.Describe` ile Türkçe açıklamaya çevrilip gösterilir.
+   kodu `ErrorHelp.ForDriver` ile kısa bir başlığa ve yapılacaklara çevrilip gösterilir.
 5. `goodbyedpi.exe <profil> [--dns-addr ...] --blacklist hosts.txt` alt süreç olarak, penceresiz başlatılır ve
    Job Object'e bağlanır.
 6. 1,5 sn beklenir; süreç kapandıysa çıktısındaki son hata satırıyla birlikte hata fırlatılır.
@@ -326,7 +352,9 @@ Değiştirirken dikkat:
 - `KillOnCloseJob`: `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`. Uygulama çökerse goodbyedpi arkada kalmaz.
 - Çıktı okunmazsa pipe dolup süreç kilitlenir; bu yüzden stdout/stderr asenkron okunur ve `[goodbyedpi]`
   önekiyle günlüğe yazılır.
-- `UnexpectedExit`: goodbyedpi uygulama durdurmadan kapanırsa arayüz "Bağlantı koptu" der.
+- `UnexpectedExit`: goodbyedpi uygulama durdurmadan kapanırsa bir kez kendiliğinden yeniden bağlanılır; 10 dakika
+  içinde yine kapanırsa "Bağlantı koptu" denir.
+- `StartAsync` iptal edilebilir: başlatılmış süreç durdurulur ve `OperationCanceledException` fırlatılır.
 - **Çakışmalar** (`DetectConflicts`): eski `GoodbyeDPI` servisi (GoodbyeDPI-Turkey/DNSChanger),
   `DNSChangerApp_Startup` görevi, başka bir `goodbyedpi.exe`. "Düzelt" bunları kaldırır. Sürücüyü biz
   tutuyorsak `sc stop WinDivert` **yapılmaz**, çünkü kullanımdaki sürücüyü durdurmak bağlantıyı koparır.
@@ -346,50 +374,60 @@ Değiştirirken dikkat:
 4. Hepsi açıksa `On` ("Bağlı"), bazıları kapalıysa `Warning` ("Kısmen açık · Otomatik bul'u deneyin"),
    istisna olursa `Error` ("Bağlanamadı" + açıklama).
 
-**Durumlar:** `Off`, `Busy`, `On`, `Warning`, `Error`. Arayüz renkleri `StateOn`, `StateBusy`, `StateError`
-bayraklarıyla stil sınıfları üzerinden seçilir. `IsConnected` = `On` ya da `Warning`.
+**Durumlar:** `Off`, `Busy`, `On`, `Warning`, `Error`, `Paused`. Arayüz renkleri `StateOn`, `StateBusy`… bayraklarıyla
+stil sınıfları üzerinden seçilir. `IsConnected` = `On` ya da `Warning`. Motor testler sürerken kapandıysa durum
+`Error` olur.
 
-**Eşzamanlılık:** Tüm motor işlemleri `_gate` (`SemaphoreSlim(1)`) ile sıraya girer.
-`SaveAndReconnect()` ayarı kaydeder; bağlıysa ya da bağlanıyorsa **tek bir** yeniden bağlanmayı sıraya alır
-(`_reconnectQueued`). Gate alındığında hâlâ bağlıysa en güncel listeyle bağlanır. Böylece art arda yapılan
-değişiklikler kaybolmaz. Eskiden "bağlanıyor" sırasında gelen ikinci değişiklik yok sayılıyor, anahtar kapalı
-göründüğü hâlde site açık kalıyordu.
+**Eşzamanlılık ve iptal:** Tüm motor işlemleri `_gate` (`SemaphoreSlim(1)`) ile sıraya girer (`RunAsync`). Süren işlem
+`_operation` ile iptal edilebilir:
 
-**Hazır paketler paneli** açıkken paket değişiklikleri yalnızca kaydedilir (`_catalogDirty`); "Tamam"a basınca
-tek seferde yeniden bağlanılır. Her tıklamada motor yeniden başlamaz.
+- *Bağlantıyı kes*, *Geçici durdur* ve *Çıkış* (`StopAsync`) süren işlemi iptal eder, sırada bekleyenleri atlatır
+  (`_stopRequests`) ve sırası gelince durdurur. Bir dakikalık Otomatik bul beklenmez.
+- Bağlanırken ana düğme *İptal* olur ve durdurur. Otomatik bul iptal edilirse, öncesinde bağlıysa eski yöntemle
+  yeniden bağlanılır.
+- `SaveAndReconnect()` ayarı kaydeder, 1,5 sn bekler ve o sırada başka değişiklik gelmediyse bir kez yeniden
+  bağlanır (`_changeVersion`). Art arda açılan sitelerin her biri motoru yeniden başlatmaz.
 
-**Güvenli DNS sınaması:** Bağlanmadan önce `SecureDns.IsReachableAsync` Yandex'in 1253 portuna doğrudan (IP
-ile, DNS'e ihtiyaç duymadan) gerçek bir A sorgusu gönderir; sonuç 1 dakika önbellekte tutulur. Yanıt yoksa ve
-internet varsa (`IsOnlineAsync`: 1.1.1.1/8.8.8.8:443'e TCP) motor bu bağlantıda **DNS yönlendirmesi olmadan**
-başlatılır ve bilgi bandı gösterilir. Yönlendirme açık kalsaydı, bütün DNS sorguları ölü sunucuya gideceği için
-hiçbir site açılmazdı. Kullanıcının ayarı değişmez; sunucu düzelince sağlık denetimi geri geçer. İnternet hiç
-yokken karar verilmez.
+**Güvenli DNS sınaması:** Bağlanmadan önce `SecureDns.FindAsync` sunuculara doğrudan (IP ile, DNS'e ihtiyaç duymadan)
+gerçek bir A sorgusu gönderir ve yanıt veren ilkini seçer; sonuç 1 dakika önbellekte tutulur. Kullanılan sunucu
+çalıştığı sürece değiştirilmez: Yandex düzeldi diye AdGuard bırakılıp bağlantı kesilmez. Hiçbiri yanıt vermiyorsa ve
+internet varsa (`IsOnlineAsync`: 1.1.1.1/8.8.8.8:443'e TCP) motor bu bağlantıda **DNS yönlendirmesi olmadan** başlatılır
+ve bilgi bandı gösterilir. Yönlendirme açık kalsaydı hiçbir site açılmazdı. İnternet hiç yokken karar verilmez.
 
-**Sağlık denetimi** (`HealthLoopAsync`, `HealthCheckAsync`): Bağlıyken 5 dakikada bir, ağ adresi değişince
-(10 sn oturma payıyla) ve uykudan uyanınca (zamanlayıcı 1 dakikadan uzun atladıysa) sessizce çalışır. Kullanıcı
-o anda bir işlem yapıyorsa (`_gate` meşgul) o tur atlanır.
+**Denetimler** (`TickAsync`, 15 saniyede bir): ekrandaki süreleri yeniler, geçici durdurmanın bitişini izler (saat
+karşılaştırmasıyla; süre uykuda da işler) ve bağlıyken 5 dakikada bir, ağ adresi değişince (10 sn oturma payıyla) ve
+uykudan uyanınca `HealthCheckAsync`'i çalıştırır. Kullanıcı o anda bir işlem yapıyorsa o tur atlanır.
 
 1. İnternet yoksa hiçbir şey yapılmaz.
-2. Güvenli DNS'in durumu motorun başlatıldığı durumdan farklıysa (düştü ya da düzeldi) yeniden bağlanılır.
-3. Yalnızca **daha önce açık olan** paketler yeniden test edilir. Biri kapandıysa aynı yöntemle yeniden
-   bağlanılır, yine kapalıysa Otomatik bul çalıştırılır. Baştan beri açılmayan paketler yok sayılır; ölü bir özel
-   site her 5 dakikada motoru yeniden başlatmasın. Motor hiç başlatılamadıysa Otomatik bul çalıştırılmaz.
-4. Hiçbir paket açık değilse hepsi motora dokunmadan yeniden test edilir; açılan varsa durum güncellenir. Böylece
-   geçici bir kesintiden sonra ekran "Kısmen açık"ta takılı kalmaz.
+2. Başka bir ağa geçildiyse ve orada doğrulanmış başka bir yöntem varsa onunla yeniden bağlanılır.
+3. Kullanılan DNS sunucusu 5 sn arayla iki kez yanıt vermediyse ya da yönlendirme kapalıyken bir sunucu düzeldiyse
+   yeniden bağlanılır.
+4. Yalnızca **daha önce açık olan** paketler yeniden test edilir; kapalı çıkan 5 sn sonra bir kez daha denenir. Yine
+   kapalıysa aynı yöntemle yeniden bağlanılır, o da yetmezse Otomatik bul çalışır. Baştan beri açılmayan paketler yok
+   sayılır; ölü bir özel site her 5 dakikada motoru yeniden başlatmasın.
+5. Hiçbir paket açık değilse hepsi motora dokunmadan yeniden test edilir; geçici bir kesintiden sonra ekran "Siteler
+   açılmıyor"da takılı kalmaz.
 
-Tepsi ikonu "Kısmen açık" durumunda da hata rengine döner; pencere kapalıyken kullanıcı bunu yalnızca oradan
-görür.
+**Bildirimler** (`Announce`): yalnızca kullanıcı bir şey yapmadan durum bozulunca ve düzelince, her sorun için bir kez.
+Pencere öndeyse çıkmaz. Avalonia'da karşılığı olmadığı için `TrayBalloon`, Avalonia'nın tepsi ikonunun kimliğini
+reflection ile okur; Avalonia yükseltilince `HelperTests` alan adlarını denetler.
 
-**İlk bağlantı** (`ConfirmProfileAsync`): `ProfileConfirmed` false iken kullanıcı bağlandığında (anahtar ya da
+**Ağa göre yöntem:** `NetworkIdentity` Windows'un ağa verdiği GUID'i okur (SSID konum izni istediği için kullanılmaz).
+`NetworkMethods` ağ → doğrulanmış yöntem eşlemesidir (en fazla 50). İlk kez görülen ağda son yöntemle bağlanılır ve
+açmazsa Otomatik bul çalışır. Kimlik günlüğe, sorun bildirimine ve ayar yedeğine yazılmaz.
+
+**Ağdaki ilk bağlantı** (`ConfirmProfileAsync`): bu ağda doğrulanmış yöntem yokken (ağ okunamıyorsa `ProfileConfirmed`
+false iken) kullanıcı bağlandığında (anahtar ya da
 açılışta otomatik bağlanma) varsayılan yöntem etkin paketlerin hepsini açmazsa Otomatik bul kendiliğinden bir
-kez çalışır. Seçilen yöntem değiştiyse bilgi bandı gösterilir. Sonuç ne olursa olsun `ProfileConfirmed = true`
-olur; Otomatik bul her bağlanışta tekrar çalışmaz. İstisnalar: motor hiç başlamadıysa ya da hiçbir site
+kez çalışır. Seçilen yöntem değiştiyse bilgi bandı gösterilir. Sonuç ne olursa olsun yöntem doğrulanmış
+sayılır; Otomatik bul her bağlanışta tekrar çalışmaz. İstisnalar: motor hiç başlamadıysa ya da hiçbir site
 açılmadı ve internet yoksa karar verilmez (bir sonraki bağlantıda tekrar bakılır). Kullanıcının elle yöntem
-seçmesi ve Otomatik bul da yöntemi doğrulanmış sayar. Eski kullanıcılarda alan yoktur (false); siteleri zaten
-açıksa ilk bağlantıda yalnızca doğrulanmış olarak işaretlenir.
+seçmesi ve Otomatik bul da yöntemi doğrulanmış sayar. Güncelleyen kullanıcıda önceden doğrulanmış yöntem, ilk
+görülen ağın yöntemi sayılır (`AdoptFirstNetwork`).
 
 **Otomatik bul** (karar mantığı `MethodFinder`): Bütün profilleri sırayla dener, en çok paketi açanı seçer, tamamı
 açılınca durur. Seçimi kaydeder; döngü tam başarı olmadan bittiyse motoru en iyi profille yeniden başlatır.
+Denenen her yöntem Ayarlar'da açılan ve açılmayan sitelerle listelenir (`Attempts`).
 
 - **Hiçbiri site açmadıysa mevcut yöntem korunur.** Eskiden listenin ilki (Standart) kaydediliyor, internet ya da
   motor sorununda çalışan yöntem kayboluyordu.
@@ -398,7 +436,8 @@ açılınca durur. Seçimi kaydeder; döngü tam başarı olmadan bittiyse motor
   ve `ProfileConfirmed` değişmez.
 
 **Açılışta bağlanma:** `StartupAsync`, "Açılışta otomatik bağlan" açıksa ya da `--connect` verildiyse ağ
-bağdaştırıcısının hazır olmasını 30 sn'ye kadar bekleyip bağlanır.
+bağdaştırıcısının hazır olmasını 30 sn'ye kadar bekleyip bağlanır. Ayar dosyası hiç yoksa (ilk kurulum) site seçme
+ekranı gösterilir ve kullanıcı *Bağlan*'a basana kadar bağlanılmaz.
 
 ---
 
@@ -449,12 +488,12 @@ onu eski anlamına göre dönüştürür.
 
 ### Arayüzde
 
-- Ana "Siteler" listesi yalnızca **açık paketleri ve özel siteleri** gösterir; çarpı ile çıkarılır (hazır paket
-  kapanır, özel site silinir).
-- "Hazır paketler" paneli: arama kutulu, kaydırılabilir katalog, anahtarlarla açılıp kapatılır.
-- "Kendi siteni ekle": alan adı `NormalizeDomain` ile temizlenir (`https://www.X.com/yol` → `x.com`). Bağlıysa
-  `SiteScanner` sitenin HTML'indeki mutlak URL'lerden kayıtlı alan adlarını çıkarır (en fazla 30). DNS'te
-  çözülen ama HTTPS bağlantısı kurulamayanları önerir. "Herkese öner", GitHub'da doldurulmuş issue formu açar.
+- **Ana sayfa** açık siteleri test sonuçlarıyla gösterir. **Siteler** sekmesinde açık siteler ve açılabilecek hazır
+  siteler tek listededir; hazır site anahtarla açılıp kapatılır, eklenen site silinir ve *Geri al* ile döner.
+- Üstteki kutu hem arar hem ekler. Birden fazla adres yapıştırılabilir (`SiteInput`: boşluk, virgül, satır;
+  `https://www.X.com/yol` → `x.com`). Toplu ekleme tek yeniden bağlanma yapar.
+- Tek site eklenince ve bağlıysa `SiteScanner` sitenin HTML'indeki mutlak URL'lerden kayıtlı alan adlarını çıkarır (en
+  fazla 30), DNS'te çözülen ama HTTPS bağlantısı kurulamayanları önerir. "Herkese öner" GitHub'da doldurulmuş form açar.
 
 ---
 
@@ -514,22 +553,27 @@ sayı, üst üste sağlıklı bitmeyen açılışları gösterir.
 ## 11. Arayüz
 
 - **Tek pencere** (`MainWindow`), genişlik ~460. Kapatma düğmesi pencereyi gizler (`AllowClose` false); çıkış
-  tepsi menüsünden yapılır (`ShutdownMode.OnExplicitShutdown`).
-- **Bölümler:** başlık (logo + güncelleme durumu düğmesi), bilgi/güncelleme/çakışma bantları, durum kartı
-  (büyük anahtar), Siteler, Yöntem (+ Otomatik bul), Ayarlar (Tema, Windows açılınca başlat, Açılışta otomatik
-  bağlan, Güvenli DNS, Otomatik güncelle), alt bilgi (sürüm, Sorun bildir, Günlük).
+  tepsi menüsünden yapılır (`ShutdownMode.OnExplicitShutdown`). Windows kapanırken pencere kapanışı engellemez.
+- **Üç sekme:** *Ana sayfa* (büyük logo = durum, ana düğme, geçici durdurma, hata kartı, siteler), *Siteler*,
+  *Ayarlar* (Genel, Yardım, Gelişmiş). Bilgi, güncelleme ve çakışma bantları her sekmede üstte görünür.
+- **Hatalar** (`ErrorHelp`): ekranda tek cümle; adımlar ve hata kodu "Ne yapmalıyım?" ile açılır.
+- **Sorunu bul** (`Diagnosis`): internet, DNS, motor, çakışan program ve siteleri ölçer, hiçbir şeyi değiştirmez.
+- **Ayar yedeği** (`SettingsBackup`): geri yüklenen dosya doğrulanır; geçersizse mevcut ayarlar değişmez. Yöntem başka
+  bir hattan gelmiş olabileceği için ilk bağlantıda yeniden doğrulanır.
 - **Sorun bildir** (`ProblemReport`): GitHub'da `sorun-bildirimi.yml` formunu açar; "Durum bilgisi" alanı
   önceden doldurulur. İçerik: uygulama ve Windows sürümü, durum, yöntem, güvenli DNS durumu, hazır paketlerin
   test sonuçları, son GoodbyeDPI çıktısı ve çakışma. Form herkese açık olduğu için kullanıcının eklediği sitelerin
   **adları değil sayısı** yazılır ve yollardaki Windows kullanıcı adı silinir. Günlük dosyası otomatik eklenmez;
   form, kullanıcının isterse sürükleyip bırakabileceğini (ve içinde site adları olduğunu) söyler. Kullanıcı
   göndermeden önce her şeyi görür.
-- **Logo:** "geçit" — kiremit karo üzerinde zemin + kemer + zemin tek çizgi (`App.axaml` → `LogoGlyph`, 100
-  birimlik kare, 10 birim çizgi, yuvarlak uç/dönüş). Exe ikonu `Assets/app.ico` (16–256 px), README görseli
-  `docs/images/logo.png`. İkisi de aynı geometriden üretildi; logo değişirse üçü birlikte güncellenmeli.
-- **Tepsi:** logo; karonun rengi durumu gösterir (kapalı gri, bağlanıyor mavi, bağlı kiremit, kısmen açık/hata
-  kırmızı; `Views/Converters.cs` → `Palette`). Durum kartındaki kalkan ikonları ayrıdır (durum simgesi, logo değil). Menü: Bağlan/Bağlantıyı
-  kes, Göster, güncelleme (varsa), Çıkış.
+- **Logo** ("gece kapısı", `Views/LogoMark.cs`): lacivert karo, kırık beyaz zemin çizgisi, kapı. Karo ve zemin hep
+  aynıdır, durum **yalnızca kapının renginden** okunur (bağlı kiremit, bağlanıyor mavi, kısmen açık/hata kırmızı,
+  kapalı gri; `Logo*Brush`). Bağlanırken ışık kapının içinden geçer, bağlanınca kapı çizilir, hatada kısaca sallanır.
+  Windows'ta "Animasyon efektleri" kapalıysa animasyon oynatılmaz; pencere gizliyken ve durum otururken kare çizilmez.
+- **İkonlar aynı çizimden üretilir:** ekran görüntüsü aracı `ikon-*.png` ve `logo.png` kaydeder; `Assets/app.ico`
+  (16–256 px) ve `docs/images/logo.png` bunlardan yapılır. Logo değişirse ikisi de yenilenmeli.
+- **Tepsi:** logo, kapının rengi durumu gösterir. Menü: Göster, Bağlan/Bağlantıyı kes, Geçici durdur, Şimdi test et,
+  Yöntem (+ Otomatik bul), güncelleme (varsa), Çıkış.
 - **Tema:** `App.axaml` → `ThemeDictionaries` (Dark/Light). Pencerede sabit renk yoktur; her şey
   `DynamicResource` ile gelir. Sistem / Açık / Koyu seçimi `AppTheme.Apply`.
 
@@ -542,15 +586,16 @@ sayı, üst üste sağlıklı bitmeyen açılışları gösterir.
 | Hata `ErrorBrush` | `#EF6B85` | `#BF3651` |
 | Pasif metin `MutedBrush` | `#93A0B8` | `#6E665C` |
 
-**Tasarım kuralları:** Yeşil yok (proje sahibi "yapay/AI duruyor" buluyor), neon ve parıltı yok, Windows 11
+**Tasarım kuralları:** Kiremit yalnızca ana düğmede ve "Bağlı" durumunda; anahtarlar, bağlantılar ve odak çizgileri
+nötr. Vurgulu düğme sınıfı `primary`'dir; `accent` adına Fluent teması kendi rengini verir. Yeşil yok (proje sahibi "yapay/AI duruyor" buluyor), neon ve parıltı yok, Windows 11
 Ayarlar sadeliği. Tüm metinler Türkçe.
 
 - **Linkler** `Shell.OpenUrl` ile `explorer.exe` üzerinden açılır. Uygulama yönetici olduğu için doğrudan
   başlatılan tarayıcı da yönetici olurdu. Günlük Notepad ile açılır.
-- **Ekran görüntüsü aracı** (`tools/Screenshot`): Avalonia Headless ile pencereyi farklı durumlarda (bağlı,
-  hata, ekleme paneli, katalog, güncelleme bantları, açık tema) ve tepsi ikonlarını PNG olarak kaydeder. Motor
+- **Ekran görüntüsü aracı** (`tools/Screenshot`): Avalonia Headless ile pencereyi farklı durumlarda, iki
+  temada da, ve tepsi ikonlarını PNG olarak kaydeder. Motor
   çalıştırılmaz, yönetici gerekmez. Arayüz değişikliğinden sonra mutlaka çalıştırıp bakın.
-- **README görselleri** (`docs/images/ekran-*.png`) aynı araçtaki `readme-*` görüntülerinden kırpılır; sürüm
+- **README görselleri** (`docs/images/ekran-*.png`) aynı araçtaki `readme-*` görüntüleridir; sürüm
   yazısı için araç `-p:Version=X.Y.Z` ile çalıştırılır. Arayüz belirgin değişirse yenilenmeli.
 
 ---
@@ -563,14 +608,17 @@ Ayarlar sadeliği. Tüm metinler Türkçe.
 | `ProfileConfirmed` | false | Yöntem bu bilgisayarda doğrulandı mı (ilk bağlantıda Otomatik bul için) |
 | `EnabledPacks` / `DisabledPacks` | `[]` | Varsayılandan farklı paket seçimleri |
 | `CustomDomains` | `[]` | Kullanıcının eklediği alan adları |
-| `DnsRedirect` | true | Güvenli DNS (Yandex:1253) |
+| `NetworkMethods` | `{}` | Ağ kimliği → o ağda doğrulanmış yöntem (en fazla 50) |
+| `RememberNetworks` | true | Her ağ için ayrı yöntem |
+| `Notifications` | true | Bağlantı kopunca/düzelince Windows bildirimi |
+| `DnsRedirect` | true | Güvenli DNS (Yandex:1253, yedek AdGuard:5353) |
 | `AllSites` | false | Filtresiz mod: `--blacklist` verilmez, yöntem tüm bağlantılara uygulanır |
 | `ConnectOnLaunch` | true | Açılışta bağlan |
 | `AutoUpdate` | true | Arka planda indir, sonraki açılışta kur |
 | `Theme` | `system` | `system` / `light` / `dark` |
 
-"Windows açılınca başlat" ayarda değil, `EngelsizDPI\Autostart` görevinin varlığında tutulur. Bozuk ayar
-dosyası varsayılanlarla açılır.
+"Windows açılınca başlat" ayarda değil, `EngelsizDPI\Autostart-<SID>` görevinin varlığında tutulur. Dosya önce `.tmp`'ye
+yazılıp yerine konur, yarım kalmaz. Bozuk dosya `settings.json.bozuk` olarak saklanır ve varsayılanlarla açılır.
 
 ---
 
@@ -600,13 +648,16 @@ dotnet publish src/EngelsizDPI -c Release -r win-x64 -o publish   # tek dosya ex
 
 - Tek dosya/self-contained ayarları yalnızca `-r` verilince uygulanır. Aksi hâlde test projesi uygulama
   projesine başvuramaz (NETSDK1151).
+- Yayın derlemesi önce başlatıcıyı Native AOT ile derler; Visual Studio'nun "C++ ile masaüstü geliştirme" bileşeni
+  gerekir. Geliştirme derlemesinde başlatıcı yoktur, uygulama onsuz da çalışır.
 - Proje klasörü taşınamıyor ya da yeniden adlandırılamıyorsa `dotnet build-server shutdown` çalıştırın.
 - **Test kapsamı:** kurulum kararı (`Installer.Decide`, bozuk kurulu sürüm dahil), açılış sağlığı sayacı ve
   atlanan sürüm (`StartupHealth`), DNS sorgu paketi ve yanıt doğrulama, yerel sahte sunucuyla DNS sınaması
   (`SecureDns`), sürüm yönlendirmesi ayrıştırma (`ParseLatestRedirect`), sürüm ayrıştırma, release ayrıştırma, checksum, exe
   değiştirme (açıkken dahil), paket ayrıştırma ve doğrulama, paket seçimi saklama, host listesi, tarayıcı
-  alan adı çıkarma, `IsCovered`, `NormalizeDomain`, Otomatik bul kararı (`MethodFinder`), filtre denetiminin kararı ve
-  WinDivert kaydının okunması (`WinDivertHandles`), araç yolları ve kaldırma komutu. Motorun kendisi, görevler ve arayüz akışları için otomatik test
-  **yoktur**; bunlar elle denenir.
+  alan adı çıkarma, `IsCovered`, `SiteInput`, Otomatik bul kararı (`MethodFinder`), filtre denetiminin kararı ve
+  WinDivert kaydının okunması (`WinDivertHandles`), araç yolları ve kaldırma komutu; bağlanma akışı motor ve ağ
+  taklitleriyle (`ConnectionTests`: iptal, durdurma, yedek DNS, kendini onarma, bildirim, ağa göre yöntem), site listesi,
+  hata açıklamaları, ayar yedeği. Gerçek motor, görevler, kurulum ve başlatıcı için otomatik test **yoktur**; elle denenir.
 - Bağlantıyı yönetici olmadan ölçmek için `ConnectivityTester.CanReachAsync`'i çağıran küçük bir konsol
   programı ya da `curl -sv https://alanadi/` yeterlidir.

@@ -12,16 +12,18 @@ kodda bilinen ama henüz düzeltilmemiş zayıflıklardır. Her başlıkta hangi
 
 Kullanıcılar sorunu uygulamadaki **Sorun bildir** düğmesiyle gönderir. Issue'daki "Durum bilgisi" bloğunda
 sürüm, Windows, durum, yöntem, güvenli DNS durumu, hangi hazır paketin açılıp açılmadığı, son GoodbyeDPI çıktısı
-ve çakışma bulunur; operatör seçimi de formda zorunludur. Ardından ilk bakılacak yerler:
+ve çakışma bulunur; operatör seçimi de formda zorunludur. Kullanıcıya önce Ayarlar > **Sorunu bul**'u çalıştırması
+söylenebilir; sonucu günlüğe `Sorunu bul:` satırı olarak da yazılır. Ardından ilk bakılacak yerler:
 
 | Araç | Ne söyler |
 |---|---|
-| `C:\ProgramData\EngelsizDPI\logs\engelsizdpi.log` (uygulamada alt bilgideki **Günlük**) | Başlatılan goodbyedpi komutu, `[goodbyedpi]` çıktısı, WinDivert hata kodları, her bağlantıdaki test sonuçları (`Test (Standart): Discord=açık, ...`), site listesi ve güncelleme hataları |
+| `C:\ProgramData\EngelsizDPI\logs\engelsizdpi.log` (uygulamada Ayarlar > Yardım > **Günlük**) | Başlatılan goodbyedpi komutu, `[goodbyedpi]` çıktısı, WinDivert hata kodları, her bağlantıdaki test sonuçları (`Test (Standart): Discord=açık, ...`), site listesi ve güncelleme hataları |
 | `curl -sv -o NUL --max-time 7 https://ALANADI/` | `Recv failure: Connection was reset` (çıkış 35) = SNI/DPI engeli, **bu uygulama açabilir**. Çıkış 28 (zaman aşımı) = büyük ihtimalle IP engeli, **açamaz**. Çıkış 6 = DNS çözülemedi. `HTTP/` satırı = açık |
 | `sc query WinDivert` | Sürücü durumu. `STOP_PENDING` ya da "marked for deletion" = 1058 döngüsü (bkz. 1.1) |
 | `sc query GoodbyeDPI` | Eski GoodbyeDPI-Turkey/DNSChanger servisi kurulu mu |
 | `schtasks /query /fo csv /nh \| findstr EngelsizDPI` | Görevler. Kullanıcı başına `Launch-<SID>` (UAC'siz başlatma) ve açılışta başlatma açıksa `Autostart-<SID>`. SID için: `whoami /user` |
 | `schtasks /query /tn "EngelsizDPI\Launch-<SID>" /xml` | Görevin exe'si, argümanı (`--from-task`), sahibi (`UserId`), çalışma düzeyi |
+| Günlükte `ÇÖKME (...)` | Uygulamanın yakalanmamış hatası, sürüm ve yığın izi |
 | `C:\Program Files\EngelsizDPI\startup-state` | Varsa: `sürüm sayı` = o sürümün üst üste sağlıklı bitmeyen açılışları (bkz. 5.2) |
 | `C:\Program Files\EngelsizDPI\skipped-version` | Bozuk sayılıp geri dönülen sürüm; güncellemede atlanır |
 | `tasklist \| findstr /i "goodbyedpi EngelsizDPI"` | Süreçler çalışıyor mu, birden fazla goodbyedpi var mı |
@@ -63,7 +65,7 @@ ve çakışma bulunur; operatör seçimi de formda zorunludur. Ardından ilk bak
   da kurumsal sürücü engelleme listesi; ya da başka bir programın yüklediği **farklı sürümde** WinDivert
   bellekte (zapret, başka bir GoodbyeDPI, bazı oyun hızlandırıcılar).
 - **Çözüm:** Başka WinDivert kullanan aracı kapatıp bilgisayarı yeniden başlatın. Antivirüs istisnası ekleyin.
-  Sorun sürüyorsa günlükteki kodu `WinDivertKeepAlive.Describe` açıklamasıyla karşılaştırın.
+  Sorun sürüyorsa günlükteki kodu `ErrorHelp.ForDriver` açıklamasıyla karşılaştırın.
 
 ### 1.4 Hata 654: "Önceki sürücü tam kaldırılamadı" — *dış etken*
 
@@ -147,21 +149,22 @@ ve çakışma bulunur; operatör seçimi de formda zorunludur. Ardından ilk bak
 - **Belirti:** Site açılıyor ama resimler, giriş ya da güncelleme çalışmıyor. Örnek: Discord yeni bir CDN alan
   adına geçti.
 - **Çözüm:** Tarayıcı geliştirici araçlarında (Ağ sekmesi) başarısız istekleri bulun ya da uygulamadaki
-  "Kendi siteni ekle" taramasını kullanın. Alan adını `packs/packs.json`'daki paketin `domains` listesine
+  Siteler sekmesindeki taramayı kullanın. Alan adını `packs/packs.json`'daki paketin `domains` listesine
   ekleyin, `revision`'ı artırın ve push edin. Sürüm gerekmez.
 
-### 2.5 Yandex 1253 düştü ya da engellendi — *v1.3.2'den itibaren kendiliğinden idare ediliyor*
+### 2.5 Güvenli DNS sunucusu düştü ya da engellendi — *kendiliğinden idare ediliyor, v1.5.0'da yedek sunucu*
 
 - **Eski belirti:** Bağlıyken **bütün** internet gidiyordu. "Güvenli DNS" açıkken bütün DNS sorguları
   `77.88.8.8:1253`'e yönlendirildiği için sunucu yanıt vermezse hiçbir alan adı çözülmüyordu.
-- **Şimdi:** Bağlanmadan önce sunucuya gerçek bir sorgu gönderilir. Yanıt yoksa bağlantı yönlendirmesiz kurulur
-  ve "Güvenli DNS'e ulaşılamıyor…" bandı çıkar. Sağlık denetimi sunucu düzelince geri geçer, bağlıyken düşerse
-  yönlendirmeyi kapatır. Günlükte `Güvenli DNS'e ulaşılamadı` / `güvenli DNS yanıt vermiyor` satırları görünür.
-- **Hâlâ olabilecek:** Yönlendirmesiz bağlantıda operatör DNS'i zehirliyorsa engelli siteler açılmayabilir.
-  Kalıcı çözüm için `SecureDns.cs` içindeki `ServerV4/ServerV6/Port` sabitlerine standart dışı port sunan başka
-  bir sunucu (ya da yedek sunucu listesi) eklenebilir. **Önce kullanıcı hattında doğrulayın.** AdGuard DNS'in
-  5353 portu aday olabilir; doğrulanmadı.
-- **Elle kontrol:** `nslookup -port=1253 discord.com 77.88.8.8`
+- **Şimdi:** Bağlanmadan önce sunuculara gerçek bir sorgu gönderilir: Yandex (1253), olmazsa AdGuard filtresiz (5353).
+  İkisi de yanıt vermezse bağlantı yönlendirmesiz kurulur ve "Güvenli DNS'e şu an ulaşılamıyor…" bandı çıkar. Sağlık
+  denetimi düşen sunucuyu değiştirir. Günlükte `yedek sunucu kullanılıyor`, `Güvenli DNS'e ulaşılamadı`,
+  `güvenli DNS (...) yanıt vermiyor` satırları görünür.
+- **Hâlâ olabilecek:** Yönlendirmesiz bağlantıda operatör DNS'i zehirliyorsa engelli siteler açılmayabilir. Başka
+  sunucu `SecureDns.Servers` listesine eklenir; **önce kullanıcı hattında doğrulayın.** 23.12.2026'da geliştirici
+  hattında şunlar da doğru yanıt verdi: `77.88.8.1:1253`, `94.140.14.14:5353` (reklam engeller), `208.67.222.222:5353`,
+  `9.9.9.9:9953`. Yedeğin IPv6 adresi, hatta IPv6 olmadığı için denenmedi.
+- **Elle kontrol:** `nslookup -port=1253 discord.com 77.88.8.8`, `nslookup -port=5353 discord.com 94.140.14.140`
 
 ---
 
@@ -173,6 +176,8 @@ ve çakışma bulunur; operatör seçimi de formda zorunludur. Ardından ilk bak
   - `EngelsizDPI\Launch-<SID>` görevi yok ya da bozuk.
   - Kurulu exe, açılan exe'den eski (`IsInstalledAndCurrent` false). Örneğin kullanıcı İndirilenler'deki yeni
     exe'yi açıyor ve kurulum başarısız oluyor.
+  - Görevin açacağı dosya silinmiş (antivirüs `EngelsizDPI.Launcher.exe`'yi karantinaya almış olabilir). Uygulama
+    bunu fark edip UAC'ye düşer; açılınca başlatıcıyı yeniden çıkarır.
   - Uygulama argümanla açılıyor. Görev argüman taşımadığı için argümanlı açılışta UAC'ye düşülür (tasarım gereği).
   - Hesap artık yönetici değil: görev yönetici yetkisi veremez, uygulama bilerek UAC'ye düşer (bkz. 3.4).
 - **Çözüm:** `schtasks /query /fo csv /nh | findstr EngelsizDPI` ile kontrol edin. Uygulamayı bir kez
@@ -241,10 +246,9 @@ ve çakışma bulunur; operatör seçimi de formda zorunludur. Ardından ilk bak
   test edilir. Kapanan varsa yeniden bağlanılır, olmazsa Otomatik bul çalışır. Hâlâ açılmıyorsa durum
   "Kısmen açık" olur ve tepsi ikonu hata rengine döner. Günlükte `Sağlık denetimi (...)` satırları görünür.
 - **Hâlâ olabilecek:**
-  - Denetimler arasındaki en fazla 5 dakikada site kapalı kalabilir; anahtarı kapatıp açmak hemen yeniden test
-    eder.
-  - goodbyedpi tamamen çökerse durum "Bağlantı koptu" olur ve sağlık denetimi kendiliğinden yeniden bağlanmaz
-    (yalnızca bağlıyken çalışır). Gerekirse `UnexpectedExit`'te bir kez otomatik yeniden bağlanma eklenebilir.
+  - Denetimler arasındaki en fazla 5 dakikada site kapalı kalabilir; *Şimdi test et* hemen bakar.
+  - goodbyedpi çökerse uygulama bir kez kendiliğinden yeniden bağlanır; 10 dakika içinde yine çökerse "Bağlantı koptu"
+    der ve kullanıcıya bırakır.
   - Kesintili bir ağda, denetim internet var dedikten hemen sonra bağlantı giderse gereksiz bir yeniden bağlanma
     olabilir; zararı birkaç saniyelik kesintidir.
 
@@ -259,14 +263,14 @@ ve çakışma bulunur; operatör seçimi de formda zorunludur. Ardından ilk bak
 ### 4.3 Art arda hızlı değişikliklerde liste ile motor uyuşmuyor — *ÇÖZÜLDÜ (v1.3.0)*
 
 - **Belirti (eski):** İki paketi hızlıca kapatınca biri kapalı göründüğü hâlde açık kalıyordu.
-- **Çözüm:** `SaveAndReconnect` artık yeniden bağlanma sürerken gelen değişikliği sıraya alıyor
-  (`_reconnectQueued`). Bu mantığı değiştirirken: "bağlanıyor" (`Busy`) sırasında `IsConnected` false olduğu
-  için koşul `SwitchOn` ile kontrol edilmeli.
+- **Çözüm:** `SaveAndReconnect` 1,5 sn bekleyip yalnızca son değişiklikten sonra, en güncel listeyle bağlanır. Bu
+  mantığı değiştirirken: "bağlanıyor" (`Busy`) sırasında `IsConnected` false olduğu için koşul `WantsConnection` ile
+  kontrol edilmeli.
 
 ### 4.4 Otomatik bul çok uzun sürüyor — *tasarım gereği*
 
 - Her profil: motor yeniden başlatma + ~2 sn bekleme (filtre denetimi dahil) + en fazla 8 sn test. 5 profil ~1
-  dakikayı bulabilir. Motor başlatılamazsa arama ilk yöntemde durur.
+  dakikayı bulabilir. *İptal* önceki bağlantıya döner. Motor başlatılamazsa arama ilk yöntemde durur.
   Profil eklerken bu süre de uzar.
 
 ### 4.5 Tepsi ikonu kayboldu — *olası*
@@ -274,6 +278,17 @@ ve çakışma bulunur; operatör seçimi de formda zorunludur. Ardından ilk bak
 - **Neden:** `explorer.exe` yeniden başlatıldığında bazı tepsi uygulamalarının ikonu kaybolur.
 - **Çözüm:** Uygulamayı Başlat menüsünden tekrar açmak mevcut kopyanın penceresini öne getirir (Show olayı).
   Kalıcı çözüm gerekiyorsa Avalonia'nın `TaskbarCreated` mesajını işleyip işlemediğini kontrol edin.
+
+### 4.6 Bildirim gelmiyor — *olası*
+
+- Pencere öndeyken bilerek gösterilmez; kullanıcının kendi yaptığı bağlanma/kesme de bildirilmez.
+- Windows'ta "Rahatsız etmeyin" açıksa ya da uygulamanın bildirimleri kapalıysa görünmez.
+- Günlükte `Bildirim gösterilemedi` varsa Avalonia yükseltmesi iç yapıyı değiştirmiş olabilir (`TrayBalloon`).
+
+### 4.7 Yanlış yöntemle bağlanıyor — *olası*
+
+- Yöntem ağa göre hatırlanır (`settings.json` → `NetworkMethods`). Aynı ağda operatör değiştiyse *Otomatik bul* yeni
+  yöntemi kaydeder. Ayarlar > Gelişmiş > *Her ağ için ayrı yöntem* kapatılırsa tek yöntem kullanılır.
 
 ---
 
@@ -368,7 +383,7 @@ ve çakışma bulunur; operatör seçimi de formda zorunludur. Ardından ilk bak
   (çıkış kodu 35). Zaman aşımı (28) olanları eklemeyin (bkz. 2.2).
 - Engelli olmayan site eklemeyin; kullanıcı kafası karışır. Örnek: `voanews.com` açık olduğu hâlde
   "Amerika'nın Sesi" paketi eklenmiş, kullanıcı itiraz edince kaldırılmıştı.
-- Yetişkin, arkadaşlık ve siyasi içerikli siteler hazır listeye konmaz; isteyen "Kendi siteni ekle" ile ekler.
+- Yetişkin, arkadaşlık ve siyasi içerikli siteler hazır listeye konmaz; isteyen Siteler sekmesinden kendisi ekler.
 - Paket id'leri değiştirilmez: kullanıcı ayarlarında id ile saklanıyor.
 - Yeni paketler `"default": false` gelir. Yalnızca çok geniş kitleyi ilgilendirenler (Discord, Roblox) varsayılan
   açıktır.
@@ -388,4 +403,5 @@ ve çakışma bulunur; operatör seçimi de formda zorunludur. Ardından ilk bak
 | Arayüzde renk temaya uymuyor | Pencerede sabit renk kullanmayın. `App.axaml` → `ThemeDictionaries` içine Dark ve Light için anahtar ekleyip `DynamicResource` ile bağlayın |
 | Bir bağlantı tarayıcı yerine Belgeler klasörünü açıyor | explorer.exe argümanı yol gibi okur, 260 karakterden uzun adreste Belgeler'i açar. `Shell.OpenUrl` uzun adresleri `%TEMP%\EngelsizDPI\baglanti.url` kısayoluna yazıp onu açar (v1.4.1). Bağlantıyı doğrudan `Process.Start` ile açmayın: tarayıcı yönetici yetkisiyle açılır |
 | Güncellemeden sonra masaüstü/Başlat/görev çubuğu ikonu eski logo | Windows ikon önbelleği. `RefreshInstalledState` sürüm değişince kısayolları yeniden yazar ve `SHChangeNotify` ile kabuğa haber verir (v1.4.3). Elle: `ie4uinit.exe -show`; olmazsa oturumu kapatıp açmak |
+| Yayın derlemesi `vswhere` ya da `link.exe` hatası veriyor | Başlatıcı için Visual Studio'nun "C++ ile masaüstü geliştirme" bileşenini kurun |
 | Satır sonu uyarıları (LF → CRLF) | `.gitattributes` `text=auto`; zararsız |

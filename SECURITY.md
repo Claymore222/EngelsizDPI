@@ -15,6 +15,8 @@ Bu yüzden uygulamanın, sıradan bir programın kurcalayabileceği hiçbir şey
   WinDivert dosyaları, indirilen güncellemeler ve uygulamanın yerel kütüphaneleri (SkiaSharp vb.)
   `C:\Program Files\EngelsizDPI` altındadır. Tek dosyalık .NET uygulamaları bu kütüphaneleri varsayılan olarak
   `%TEMP%` altına çıkarır; EngelsizDPI çıkarma klasörünü bilerek Program Files altına yönlendirir.
+- **Zamanlanmış görev uygulamayı küçük bir yerel başlatıcıyla açar** (`EngelsizDPI.Launcher.exe`). Başlatıcı,
+  kullanıcının ortam değişkenlerini temizler; .NET'in bu değişkenlerle dışarıdan DLL yüklemesi böylece engellenir.
 - **Günlük klasörü** (`C:\ProgramData\EngelsizDPI`) yalnızca yöneticilere yazılabilir, kullanıcılara salt
   okunur yapılır.
 - **Güncellemeler** yalnızca bu deponun GitHub Releases sayfasından, HTTPS ile indirilir ve SHA-256 özetiyle
@@ -45,8 +47,12 @@ Uygulama hiçbir API anahtarı ya da hesap bilgisi içermez ve kullanıcı veris
 | Yeni sürüm var mı | `api.github.com` (olmazsa `github.com/.../releases/latest`) | Açılıştan ~15 sn sonra ve 6 saatte bir |
 | Güncelleme indirme | `github.com/.../releases/download/...` | Yalnızca yeni sürüm varsa |
 | Site listesi | `raw.githubusercontent.com` (olmazsa `cdn.jsdelivr.net`) | Açılıştan 5 sn sonra ve 6 saatte bir |
-| Güvenli DNS sınaması | `77.88.8.8:1253` (Yandex DNS) | Bağlanırken ve sağlık denetiminde |
+| Güvenli DNS sınaması | `77.88.8.8:1253` (Yandex DNS), yanıt vermezse `94.140.14.140:5353` (AdGuard DNS, filtresiz) | Bağlanırken ve sağlık denetiminde |
+| DNS sorgularınız (Güvenli DNS açıkken) | Yukarıdaki iki sunucudan yanıt veren | Bağlıyken |
+| UDP DNS ile çözülmeyen adlar (ör. Roblox resimleri) | `1.1.1.1`, olmazsa `8.8.8.8` (HTTPS) | Bağlanırken ve sağlık denetiminde |
 | İnternet var mı | `1.1.1.1:443`, `8.8.8.8:443` (yalnızca TCP bağlantısı) | Bağlanırken ve sağlık denetiminde |
-| Site testleri | Etkin paketlerin test adresleri | Bağlanırken ve 5 dakikada bir |
+| Site testleri | Açtığınız siteler | Bağlanırken, 5 dakikada bir, "Şimdi test et" ve "Sorunu bul" |
+
+Eklediğiniz sitelerin adları ve ağ kimlikleri günlüğe ve sorun bildirimine yazılmaz.
 
 GitHub istekleri kimliksizdir; sınırlar her kullanıcının kendi IP adresine uygulanır.

@@ -38,17 +38,19 @@ devreye girer.
 
 ## Neler yapıyor?
 
-- **Tek düğme.** Büyük anahtara basın; uygulama bağlanır ve sitelerin gerçekten açıldığını kendisi test eder.
+- **Tek düğme.** *Bağlan*'a basın; uygulama bağlanır ve sitelerin gerçekten açıldığını kendisi test eder.
 - **Operatörünüze kendini uydurur.** Varsayılan yöntem sizin hattınızda çalışmazsa ilk bağlantıda bütün yöntemleri
-  sırayla dener ve çalışanı seçer. Türk Telekom, Superonline, Vodafone ve Türknet için yöntemler hazır.
+  sırayla dener ve çalışanı seçer. Evdeki ve telefondaki internet için yöntemi ayrı hatırlar. Türk Telekom, Superonline, Vodafone ve Türknet için yöntemler hazır.
 - **Kendini kontrol eder.** Bağlıyken siteleri arada bir, ağ değişince ve bilgisayar uykudan uyanınca yeniden
-  test eder; kapanan olursa kendiliğinden yeniden bağlanır.
+  test eder; kapanan olursa kendiliğinden yeniden bağlanır, düzelmezse haber verir.
+- **Sorunu söyler.** Bir şey çalışmazsa *Sorunu bul* interneti, DNS'i ve siteleri kontrol edip ne yapacağınızı yazar.
+- **Geçici durdurma.** 15 dakika ya da 1 saatliğine kapatın, süre dolunca kendiliğinden açılsın.
 - **Yalnızca seçtiğiniz siteler.** Engel aşma sadece listedeki sitelere uygulanır. Oyunlarınız, bankanız ve diğer
   uygulamalar hiç etkilenmez.
-- **Hazır paketler.** Discord ve Roblox hazır gelir; Wattpad, Pastebin ve diğerlerini tek dokunuşla açarsınız.
+- **Hazır siteler.** Discord ve Roblox hazır gelir; Wattpad, Pastebin ve diğerlerini tek dokunuşla açarsınız.
   Liste uygulama güncellenmeden internetten yenilenir.
-- **Güvenli DNS.** DNS sorguları operatörün araya giremediği Yandex DNS'e yönlendirilir. Windows DNS ayarlarınıza
-  dokunulmaz; sunucuya ulaşılamazsa internetiniz kesilmesin diye normal DNS'e geçilir.
+- **Güvenli DNS.** DNS sorguları operatörün araya giremediği Yandex DNS'e, o çalışmazsa AdGuard'a yönlendirilir. Windows DNS ayarlarınıza
+  dokunulmaz; ikisine de ulaşılamazsa internetiniz kesilmesin diye normal DNS'e geçilir.
 - **Sistemi kirletmez.** Kalıcı bir servis kurulmaz. Uygulamadan çıktığınızda her şey eski hâline döner.
 - **Kendini günceller.** Yeni sürümü haber verir; siz *Şimdi yükle* deyince ya da uygulama bir sonraki açılışında
   kurulur. Çalışırken sizden habersiz yeniden başlamaz.
@@ -63,7 +65,7 @@ devreye girer.
 3. Yönetici izni sorulduğunda **Evet** deyin. Bu izin yalnızca ilk kurulumda bir kez sorulur.
 
 EngelsizDPI kendini `C:\Program Files\EngelsizDPI` klasörüne kurar, Başlat menüsüne ve masaüstüne kısayol ekler
-ve açılır. İndirdiğiniz dosyayı silebilirsiniz. Ortadaki anahtara basmanız yeterli.
+ve açılır. İndirdiğiniz dosyayı silebilirsiniz. İlk açılışta sitelerinizi seçip *Bağlan*'a basmanız yeterli.
 
 **Kaldırmak için:** Ayarlar → Uygulamalar → Yüklü uygulamalar → EngelsizDPI → Kaldır.
 
@@ -74,15 +76,17 @@ ve açılır. İndirdiğiniz dosyayı silebilirsiniz. Ortadaki anahtara basmanı
 ## Kullanım
 
 <p align="center">
-  <img src="docs/images/ekran-paketler.png" width="380" alt="Hazır paketler paneli">
+  <img src="docs/images/ekran-paketler.png" width="380" alt="Siteler sekmesi">
 </p>
 
-- **Hazır paketler:** Site listesinin altındaki düğme bütün paketleri açar. İstediğinizi açın, *Tamam* deyin.
-- **Kendi siteni ekle:** Alan adını yazın (ör. `ornek.com`). Uygulama o sitenin kullandığı diğer adresleri
+- **Siteler:** Hazır siteleri anahtarla açıp kapatın. Listede olmayanı kutuya yazıp *Ekle* deyin (ör. `ornek.com`);
+  birden fazla adresi birlikte de yapıştırabilirsiniz. Uygulama o sitenin kullandığı diğer adresleri
   (resim ve dosya sunucuları) tarar ve engelli olanları önerir. *Herkese öner* ile siteyi herkesin listesine
   eklenmesi için önerebilirsiniz.
-- **Yöntem ve Otomatik bul:** Bir site açılmazsa *Otomatik bul*'a basın; bütün yöntemleri dener.
-- **Sorun bildir:** Alttaki düğme GitHub'da, uygulamanın durumuyla doldurulmuş bir form açar. Ne olduğunu yazıp
+- **Otomatik bul:** Bir site açılmazsa basın; bütün yöntemleri dener, hangisinin hangi siteyi açtığını gösterir.
+- **Ayarları yedekle:** Site listenizi ve ayarlarınızı dosyaya kaydedip başka bilgisayarda geri yükleyin.
+- **Tepsi menüsü:** Bağlanma, geçici durdurma, test ve yöntem seçimi pencere açılmadan da yapılır.
+- **Sorun bildir:** Ayarlar'daki düğme GitHub'da, uygulamanın durumuyla doldurulmuş bir form açar. Ne olduğunu yazıp
   gönderin. Eklediğiniz sitelerin adları forma yazılmaz.
 
 ## Nasıl çalışır?
@@ -93,7 +97,7 @@ böler ve engelleme cihazını yanıltan sahte paketler gönderir; site adı far
 geçmediği için VPN'deki gibi hız kaybı olmaz.
 
 Bazı operatörler DNS'e de araya girip engelli sitelere yanlış adres verir. Bu yüzden DNS sorguları, operatörün
-ele geçirmediği standart dışı bir porta (Yandex DNS, 1253) yönlendirilir.
+ele geçirmediği standart dışı bir porta (Yandex DNS 1253, yedeği AdGuard DNS 5353) yönlendirilir.
 
 | Yöntem | GoodbyeDPI parametreleri | Ne zaman |
 |---|---|---|
@@ -129,17 +133,19 @@ Discord'u tepsiden de tamamen kapatıp yeniden açın. Olmazsa *Otomatik bul*'u 
 </details>
 
 <details>
-<summary><b>"GoodbyeDPI hemen kapandı" ya da "WinDivert" hatası alıyorum.</b></summary>
+<summary><b>"Bağlantı motoru kapandı" ya da "Bir güvenlik programı bağlantıyı engelledi" diyor.</b></summary>
 
 Genellikle bir antivirüs WinDivert'i engelliyor ya da başka bir DPI aracı (eski GoodbyeDPI, DNSChanger) çalışıyor
-demektir. Uygulama eski araçları fark edip *Düzelt* düğmesi gösterir. Antivirüs için yukarıdaki nota bakın.
+demektir. Uygulama eski araçları fark edip *Düzelt* düğmesi gösterir; *Ne yapmalıyım?* adımları açar. Antivirüs için yukarıdaki nota bakın.
 </details>
 
 <details>
 <summary><b>Bilgisayarımda ne değişiyor? Güvenli mi?</b></summary>
 
-Kalıcı servis kurulmaz, Windows DNS ayarlarına dokunulmaz. Uygulama yalnızca `C:\Program Files\EngelsizDPI`
-klasörünü, bir zamanlanmış görevi ve Başlat menüsü kısayolunu oluşturur; kaldırınca hepsi silinir. Hiçbir hesap
+Kalıcı servis kurulmaz, Windows DNS ayarlarına dokunulmaz. Uygulama `C:\Program Files\EngelsizDPI` klasörünü,
+ayar ve günlük klasörlerini, zamanlanmış görevleri ve kısayolları oluşturur; kaldırınca silinir. Bağlıyken, DNS ile
+bulunamayan birkaç adres (ör. Roblox resimleri) için `hosts` dosyasına işaretli bir bölüm ekler ve bağlantı kesilince
+siler. Hiçbir hesap
 ya da kişisel veri istemez ve göndermez. Güncellemeler yalnızca bu depodan indirilir ve doğrulanır. Ayrıntılar:
 [SECURITY.md](SECURITY.md).
 </details>
@@ -176,7 +182,7 @@ alan adlarından birinde olmalıdır.
 <details>
 <summary>Derleme, test ve yayın</summary>
 
-.NET 10 SDK gerekir.
+.NET 10 SDK gerekir. Tek dosya exe için ayrıca Visual Studio'nun "C++ ile masaüstü geliştirme" bileşeni gerekir.
 
 ```bash
 dotnet build src/EngelsizDPI
