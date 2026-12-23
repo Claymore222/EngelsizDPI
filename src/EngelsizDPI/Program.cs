@@ -41,6 +41,13 @@ internal static class Program
             return;
         }
 
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            Log.Crash("yakalanmamış hata", e.ExceptionObject);
+            DnsPins.Remove();
+        };
+        TaskScheduler.UnobservedTaskException += (_, e) => Log.Crash("arka plan işi, uygulama çalışmaya devam ediyor", e.Exception);
+
         if (OperatingSystem.IsWindows())
         {
             // Yerel kütüphaneler kullanıcının yazabildiği %TEMP%'ten yüklenmesin (bkz. NativeExtraction).
@@ -72,6 +79,10 @@ internal static class Program
             showEvent.Set();
             return;
         }
+
+        // Önceki kopya çöktüyse ya da Windows aniden kapandıysa hosts bölümü kalmış olabilir; eskiyen adresler sitelerin
+        // açılmasını engelleyebilir. Bağlanınca yeniden yazılır.
+        if (OperatingSystem.IsWindows()) DnsPins.Remove();
 
         // Daha önce arka planda indirilmiş bir güncelleme varsa arayüz açılmadan uygulanır.
         if (TryApplyPendingUpdate(args)) return;

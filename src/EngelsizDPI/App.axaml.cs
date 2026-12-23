@@ -48,7 +48,13 @@ public partial class App : Application
             Program.ExitRequested += () => Dispatcher.UIThread.Post(() => _ = ExitAsync());
             if (Program.JustInstalled)
                 _vm.Notice = "EngelsizDPI kuruldu. Artık Başlat menüsünden ve masaüstünden açabilirsiniz; indirdiğiniz dosyayı silebilirsiniz.";
-            desktop.Exit += (_, _) => _engine?.Dispose();
+            // Tepsiden çıkışta da, Windows kapanırken de çalışır.
+            desktop.Exit += (_, _) =>
+            {
+                StartupHealth.MarkCurrentHealthy();
+                _engine?.Dispose();
+                DnsPins.Remove();
+            };
 
             _vm.Update.PropertyChanged += OnUpdateChanged;
             _vm.Update.RestartRequested += path => _ = RestartForUpdateAsync(path);

@@ -2,6 +2,7 @@ using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace EngelsizDPI.Core;
 
@@ -38,25 +39,50 @@ public sealed class AppSettings
     /// <summary>"system", "light" ya da "dark" (bkz. <see cref="AppTheme"/>).</summary>
     public string Theme { get; set; } = AppTheme.System;
 
+    /// <summary>
+    /// Ayarların kaydedildiği dosya. Yalnızca <see cref="Load()"/> gerçek dosyayı verir; elle oluşturulan bir ayar
+    /// nesnesi (testler, ekran görüntüsü aracı) hiçbir yere yazmaz ve kullanıcının ayarlarını bozamaz.
+    /// </summary>
+    [JsonIgnore] public string? FilePath { get; private set; }
+
+    /// <summary>Ayar dosyası hiç yoktu: uygulama bu kullanıcıda ilk kez açılıyor.</summary>
+    [JsonIgnore] public bool IsFirstRun { get; private set; }
+
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
-    public static AppSettings Load()
+    public static AppSettings Load() => Load(AppPaths.SettingsFile);
+
+    public static AppSettings Load(string path)
     {
-        try
+        var exists = File.Exists(path);
+        if (exists)
         {
-            if (File.Exists(AppPaths.SettingsFile))
+            try
             {
-                var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(AppPaths.SettingsFile), JsonOptions) ?? new();
-                // Eski dosyalarda yalnızca açık paketler tutuluyordu; o zaman bilinen ve açık olmayanlar kapatılmıştı.
-                settings.DisabledPacks ??= SitePacks.All.Select(p => p.Id).Except(settings.EnabledPacks).ToList();
+                var settings = Normalize(JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), JsonOptions) ?? new());
+                settings.FilePath = path;
                 return settings;
             }
+            catch (Exception e)
+            {
+                // Bozuk ayar dosyası uygulamayı açılmaz hale getirmemeli; varsayılanlarla devam edilir. Dosya bir
+                // sonraki kayıtta ezileceği için kopyası saklanır (eklenen siteler oradan kurtarılabilir).
+                Log.Write("Ayar dosyası okunamadı, varsayılanlarla açılıyor: " + e.Message);
+                try { File.Copy(path, path + ".bozuk", overwrite: true); }
+                catch (Exception copy) when (copy is IOException or UnauthorizedAccessException) { }
+            }
         }
-        catch (Exception)
-        {
-            // Bozuk ayar dosyası uygulamayı açılmaz hale getirmemeli; varsayılanlarla devam edilir.
-        }
-        return new() { DisabledPacks = [] };
+        return new() { DisabledPacks = [], FilePath = path, IsFirstRun = !exists };
+    }
+
+    /// <summary>Elle düzenlenmiş ya da eski sürümden kalan dosyadaki eksik alanları tamamlar.</summary>
+    private static AppSettings Normalize(AppSettings s)
+    {
+        s.EnabledPacks ??= [];
+        s.CustomDomains ??= [];
+        // Eski dosyalarda yalnızca açık paketler tutuluyordu; o zaman bilinen ve açık olmayanlar kapatılmıştı.
+        s.DisabledPacks ??= SitePacks.All.Select(p => p.Id).Except(s.EnabledPacks).ToList();
+        return s;
     }
 
     public bool IsPackEnabled(SitePack pack) =>
@@ -71,10 +97,24 @@ public sealed class AppSettings
         if (enabled != pack.Default) (enabled ? EnabledPacks : DisabledPacks).Add(pack.Id);
     }
 
+    /// <summary>
+    /// Ayarları kaydeder. Önce yan dosyaya yazılıp sonra yer değiştirilir: kayıt sırasında elektrik giderse ya da
+    /// uygulama kapanırsa eski dosya sağlam kalır. Yazılamazsa (disk dolu, dosya kilitli) günlüğe yazılıp devam edilir.
+    /// </summary>
     public void Save()
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(AppPaths.SettingsFile)!);
-        File.WriteAllText(AppPaths.SettingsFile, JsonSerializer.Serialize(this, JsonOptions));
+        if (FilePath is not { } path) return;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var partial = path + ".tmp";
+            File.WriteAllText(partial, JsonSerializer.Serialize(this, JsonOptions));
+            File.Move(partial, path, overwrite: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Write("Ayarlar kaydedilemedi: " + e.Message);
+        }
     }
 
     /// <summary>Etkin paketlerin ve özel sitelerin birleşik, tekrarsız alan adı listesi.</summary>

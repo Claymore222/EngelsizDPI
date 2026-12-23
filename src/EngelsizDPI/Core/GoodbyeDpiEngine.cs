@@ -154,7 +154,8 @@ public sealed class GoodbyeDpiEngine : IBypassEngine
             if (!process.HasExited)
             {
                 process.Kill(entireProcessTree: true);
-                await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+                // Dispose bu metodu eşzamanlı bekler; arayüz iş parçacığına dönülmek istenseydi kapanış kilitlenirdi.
+                await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
             }
         }
         catch (Exception e) when (e is InvalidOperationException or TimeoutException)

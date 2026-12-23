@@ -28,26 +28,31 @@ public static partial class DnsPins
 
     private static readonly HttpClient Http = CreateClient();
     private static readonly SemaphoreSlim Gate = new(1, 1);
-    private static string? _written; // Son yazılan bölüm; aynıysa dosyaya tekrar yazılmaz.
 
     public static string HostsFile => Path.Combine(Environment.SystemDirectory, "drivers", "etc", "hosts");
 
-    /// <summary>Adları çözer ve hosts bölümünü günceller. Çözülemeyen ad için eski kayıt korunur. Hata fırlatmaz.</summary>
+    /// <summary>Adları çözer ve hosts bölümünü günceller. Çözülemeyen ad için eski kayıt korunur; iptal dışında hata fırlatmaz.</summary>
     public static async Task ApplyAsync(IReadOnlyList<string> names, CancellationToken ct = default)
     {
-        await Gate.WaitAsync(ct);
+        // ConfigureAwait(false): kapanışta Remove() bu kilidi arayüz iş parçacığında bekleyebilir.
+        await Gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             var previous = ParseBlock(ReadHosts());
             var entries = new List<(string Ip, string Name)>();
             foreach (var name in names.Distinct(StringComparer.OrdinalIgnoreCase))
             {
-                var ips = await ResolveAsync(name, ct);
-                if (ips.Count == 0) ips = previous.Where(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Select(p => p.Ip).ToList();
+                var old = previous.Where(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Select(p => p.Ip).ToList();
+                var ips = ChooseIps(old, await ResolveAsync(name, ct).ConfigureAwait(false));
                 if (ips.Count == 0) Log.Write($"DNS onarımı: {name} çözülemedi");
                 entries.AddRange(ips.Select(ip => (ip, name)));
             }
+            ct.ThrowIfCancellationRequested();
             Write(entries);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception e)
         {
@@ -59,10 +64,23 @@ public static partial class DnsPins
         }
     }
 
-    /// <summary>Uygulamanın hosts bölümünü kaldırır. Hata fırlatmaz.</summary>
+    /// <summary>
+    /// Yazılı adresler hâlâ geçerliyse onlar kalır. CDN'ler adresleri her yanıtta karışık sırayla verir; ilk ikisi
+    /// alınsaydı hosts dosyası her denetimde boşuna yeniden yazılırdı.
+    /// </summary>
+    public static List<string> ChooseIps(IReadOnlyList<string> old, IReadOnlyList<string> resolved)
+    {
+        if (resolved.Count == 0 || (old.Count > 0 && old.All(resolved.Contains))) return old.ToList();
+        return resolved.Take(2).ToList();
+    }
+
+    /// <summary>
+    /// Uygulamanın hosts bölümünü kaldırır. Hata fırlatmaz. Kapanışta çağrıldığı için sınırsız beklemez; silinemezse
+    /// bölüm bir sonraki açılışta temizlenir.
+    /// </summary>
     public static void Remove()
     {
-        Gate.Wait();
+        if (!Gate.Wait(TimeSpan.FromSeconds(3))) return;
         try { Write([]); }
         catch (Exception e) { Log.Write("DNS onarımı kaldırılamadı: " + e.Message); }
         finally { Gate.Release(); }
@@ -72,56 +90,73 @@ public static partial class DnsPins
     {
         var original = ReadHosts();
         var updated = ReplaceBlock(original, entries);
-        if (updated == original) { _written = updated; return; }
-        File.WriteAllText(HostsFile, updated, new UTF8Encoding(false));
-        _written = updated;
+        if (updated == original) return;
+        File.WriteAllText(HostsFile, updated, HostsEncoding);
         try { DnsFlushResolverCache(); } catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { }
         Log.Write(entries.Count == 0 ? "DNS onarımı kaldırıldı" :
             "DNS onarımı: " + string.Join(", ", entries.Select(e => $"{e.Name}={e.Ip}")));
     }
 
-    private static string ReadHosts() => File.Exists(HostsFile) ? File.ReadAllText(HostsFile) : "";
+    /// <summary>
+    /// Latin1 her baytı bir karaktere eşler: dosya hangi kodlamada olursa olsun kullanıcının satırları bayt bayt aynı
+    /// kalır. UTF-8 ile okunsaydı ANSI kaydedilmiş dosyadaki Türkçe karakterler bozulurdu.
+    /// </summary>
+    private static readonly Encoding HostsEncoding = Encoding.Latin1;
+
+    /// <summary>İşaret satırı dosyada UTF-8 olarak durur (önceki sürümler de böyle yazdı ve böyle arar).</summary>
+    private static readonly string BeginLine = HostsEncoding.GetString(Encoding.UTF8.GetBytes(BeginMarker));
+
+    // Türkçe karaktersiz ön ekle aranır; metin hangi kodlamayla okunmuş olursa olsun bulunur.
+    private static bool IsBegin(string line) => line.Trim().StartsWith("# >>> EngelsizDPI", StringComparison.Ordinal);
+    private static bool IsEnd(string line) => line.Trim().StartsWith(EndMarker, StringComparison.Ordinal);
+
+    private static string ReadHosts() => File.Exists(HostsFile) ? File.ReadAllText(HostsFile, HostsEncoding) : "";
 
     /// <summary>Metindeki uygulama bölümünü verilen kayıtlarla değiştirir (kayıt yoksa bölümü siler).</summary>
     public static string ReplaceBlock(string hosts, IReadOnlyList<(string Ip, string Name)> entries)
     {
         var newline = hosts.Contains("\r\n") || hosts.Length == 0 ? "\r\n" : "\n";
         var lines = hosts.Replace("\r\n", "\n").Split('\n').ToList();
-        var start = lines.FindIndex(l => l.Trim() == BeginMarker);
-        if (start >= 0)
+        var found = false;
+        for (var start = lines.FindIndex(IsBegin); start >= 0; start = lines.FindIndex(IsBegin))
         {
-            var end = lines.FindIndex(start, l => l.Trim() == EndMarker);
-            lines.RemoveRange(start, (end < 0 ? lines.Count - 1 : end) - start + 1);
+            found = true;
+            var next = start + 1;
+            while (next < lines.Count && TryParseEntry(lines[next], out _)) next++;
+            // Bitiş işareti elle silinmişse yalnızca bizim biçimimizdeki satırlar gider, kullanıcının satırları kalır.
+            if (next < lines.Count && IsEnd(lines[next])) next++;
+            lines.RemoveRange(start, next - start);
+            // Bölümden önce bizim eklediğimiz boş satır.
+            if (start > 0 && lines[start - 1].Trim() == "") lines.RemoveAt(start - 1);
         }
+        if (entries.Count == 0 && !found) return hosts;
         while (lines.Count > 0 && lines[^1].Trim() == "") lines.RemoveAt(lines.Count - 1);
 
         if (entries.Count > 0)
         {
             if (lines.Count > 0) lines.Add("");
-            lines.Add(BeginMarker);
+            lines.Add(BeginLine);
             lines.AddRange(entries.Select(e => $"{e.Ip} {e.Name}"));
             lines.Add(EndMarker);
         }
         return lines.Count == 0 ? "" : string.Join(newline, lines) + newline;
     }
 
-    /// <summary>Uygulama bölümündeki kayıtlar.</summary>
-    public static List<(string Ip, string Name)> ParseBlock(string hosts)
+    private static bool TryParseEntry(string line, out (string Ip, string Name) entry)
     {
-        var result = new List<(string, string)>();
-        var inside = false;
-        foreach (var raw in hosts.Replace("\r\n", "\n").Split('\n'))
-        {
-            var line = raw.Trim();
-            if (line == BeginMarker) { inside = true; continue; }
-            if (line == EndMarker) break;
-            if (!inside) continue;
-            var parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 2 && IPAddress.TryParse(parts[0], out _) && SitePacks.IsValidDomain(parts[1]))
-                result.Add((parts[0], parts[1]));
-        }
-        return result;
+        var parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        var ok = parts.Length == 2 && IPAddress.TryParse(parts[0], out _) && SitePacks.IsValidDomain(parts[1]);
+        entry = ok ? (parts[0], parts[1]) : default;
+        return ok;
     }
+
+    /// <summary>Uygulama bölümündeki kayıtlar.</summary>
+    public static List<(string Ip, string Name)> ParseBlock(string hosts) =>
+        hosts.Replace("\r\n", "\n").Split('\n')
+            .SkipWhile(l => !IsBegin(l)).Skip(1)
+            .TakeWhile(l => TryParseEntry(l, out _))
+            .Select(l => { TryParseEntry(l, out var e); return e; })
+            .ToList();
 
     private static async Task<List<string>> ResolveAsync(string name, CancellationToken ct)
     {
@@ -131,7 +166,7 @@ public static partial class DnsPins
             {
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 timeout.CancelAfter(TimeSpan.FromSeconds(5));
-                var json = await Http.GetStringAsync(url + Uri.EscapeDataString(name), timeout.Token);
+                var json = await Http.GetStringAsync(url + Uri.EscapeDataString(name), timeout.Token).ConfigureAwait(false);
                 var ips = ParseDohAnswer(json);
                 if (ips.Count > 0) return ips;
             }
@@ -143,7 +178,7 @@ public static partial class DnsPins
         return [];
     }
 
-    /// <summary>DoH JSON yanıtındaki A kayıtları (en fazla 2).</summary>
+    /// <summary>DoH JSON yanıtındaki A kayıtları.</summary>
     public static List<string> ParseDohAnswer(string json)
     {
         using var doc = JsonDocument.Parse(json);
@@ -157,7 +192,6 @@ public static partial class DnsPins
                 ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
             {
                 ips.Add(ip.ToString());
-                if (ips.Count == 2) break;
             }
         }
         return ips;
