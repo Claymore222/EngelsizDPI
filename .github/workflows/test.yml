@@ -1,0 +1,37 @@
+name: Test
+
+# Her değişiklikte testler çalışır ve yayın derlemesi denenir. Site listesi (packs/packs.json) etiket beklemeden kullanıcılara
+# gittiği için ondaki bir hata da burada yakalanır.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      # Sürümler release.yml ile aynı commit'e sabitlenir.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Test
+        run: dotnet test --project tests/EngelsizDPI.Tests/EngelsizDPI.Tests.csproj -c Release
+
+  publish:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Yayın derlemesi
+        run: dotnet publish src/EngelsizDPI/EngelsizDPI.csproj -c Release -r win-x64 -o publish -p:Version=0.0.0

@@ -16,7 +16,8 @@ internal static class TrayBalloon
     internal const string ImplField = "_impl", IdField = "_uniqueId";
     private const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
 
-    public static void Show(TrayIcon icon, string title, string text, bool warning)
+    /// <summary>Bildirimi gösterir; Windows kabul ettiyse true.</summary>
+    public static bool Show(TrayIcon icon, string title, string text, bool warning)
     {
         try
         {
@@ -32,12 +33,14 @@ internal static class TrayBalloon
                 InfoTitle = Shorten(title, 63),
                 InfoFlags = (warning ? 2u : 1u) | 0x80, // NIIF_WARNING / NIIF_INFO, NIIF_RESPECT_QUIET_TIME
             };
-            if (!Shell_NotifyIcon(1, ref data)) Log.Write("Bildirim gösterilemedi"); // NIM_MODIFY
+            if (Shell_NotifyIcon(1, ref data)) return true; // NIM_MODIFY
+            Log.Write("Bildirim gösterilemedi");
         }
         catch (Exception e)
         {
             Log.Write("Bildirim gösterilemedi: " + e.Message);
         }
+        return false;
     }
 
     internal static PropertyInfo? PlatformInstance(Assembly win32) => win32.GetType("Avalonia.Win32.Win32Platform")?.GetProperty("Instance", Any);

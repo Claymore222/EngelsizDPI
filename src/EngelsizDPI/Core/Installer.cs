@@ -117,7 +117,8 @@ public static partial class Installer
         CreateShortcut(StartMenuShortcut);
         CreateShortcut(DesktopShortcut);
         RegisterUninstallEntry();
-        AutoStart.EnsureLauncher(InstalledExe);
+        AppLauncher.Extract();
+        AutoStart.EnsureLauncher(AppLauncher.EntryPoint);
         Log.Write($"Kuruldu: {InstalledExe} (v{UpdateService.CurrentVersion})");
     }
 
@@ -135,11 +136,11 @@ public static partial class Installer
             // Windows kısayol ve görev çubuğu ikonlarını önbellekten gösterir; exe'nin ikonu değişse de kendiliğinden
             // fark etmez. Sürüm değişince yeni ikonun okunması için kabuğa haber verilir.
             if (upgraded) RefreshShellIcons();
-            AutoStart.EnsureLauncher(InstalledExe);
+            AppLauncher.Extract();
+            AutoStart.EnsureLauncher(AppLauncher.EntryPoint);
             // Görev eski, bütün kullanıcıların ortak adıyla ya da kurulumdan önce indirilen exe'nin yoluyla kayıtlı
             // olabilir; kullanıcıya özel ada ve kurulu exe'ye taşınır.
             if (AutoStart.IsEnabled()) AutoStart.SetEnabled(true);
-
         }
         catch (Exception e)
         {
@@ -198,7 +199,7 @@ public static partial class Installer
 
     public static void LaunchInstalled(IEnumerable<string> args)
     {
-        var psi = new ProcessStartInfo(InstalledExe) { UseShellExecute = false, WorkingDirectory = InstallDir };
+        var psi = new ProcessStartInfo(AppLauncher.EntryPoint) { UseShellExecute = false, WorkingDirectory = InstallDir };
         foreach (var a in args) psi.ArgumentList.Add(a);
         Process.Start(psi);
     }

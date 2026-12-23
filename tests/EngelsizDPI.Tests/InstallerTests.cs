@@ -41,4 +41,35 @@ public sealed class InstallerTests
     public void Older_download_replaces_broken_installed_copy() =>
         Assert.Equal(LaunchAction.InstallAndLaunch,
             Installer.Decide(true, Downloaded, Installed, V1, V2, installedBroken: true));
+
+    [Fact]
+    public void Task_command_is_read_from_xml()
+    {
+        const string xml = @"<Exec><Command>C:\Program Files\A &amp; B\x.exe</Command><Arguments>--tray</Arguments></Exec>";
+        Assert.Equal(@"C:\Program Files\A & B\x.exe", AutoStart.ReadCommand(xml));
+        Assert.Null(AutoStart.ReadCommand("<Exec></Exec>"));
+    }
+
+    [Fact]
+    public void Launcher_is_only_rewritten_when_it_changed()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"engelsizdpi-test-{Guid.NewGuid():N}.exe");
+        try
+        {
+            AppLauncher.WriteIfChanged(path, [1, 2]);
+            // Aynı içerik: başka bir süreç dosyayı kilitlese bile hata olmaz çünkü yazılmaz.
+            using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read)) AppLauncher.WriteIfChanged(path, [1, 2]);
+            AppLauncher.WriteIfChanged(path, [3]);
+            Assert.Equal([3], File.ReadAllBytes(path));
+            Assert.False(File.Exists(path + ".new"));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Autostart_is_refused_when_not_installed() =>
+        Assert.Throws<InvalidOperationException>(() => AutoStart.CheckCanEnable(isInstalled: false));
 }

@@ -56,10 +56,17 @@ public static partial class AutoStart
             Delete(AutostartTask);
             return;
         }
-        // Görev exe'yi UAC sormadan yönetici olarak başlatır. Kurulu olmayan exe kullanıcının yazabildiği bir klasördedir
-        // (İndirilenler); göreve yazılsaydı herhangi bir program onu değiştirip yönetici yetkisi kazanabilirdi.
-        if (!Installer.IsRunningInstalled) throw new InvalidOperationException("bu ayar yalnızca kurulu uygulamada açılabilir.");
-        CreateTask(AutostartTask, "Oturum açılışında başlat", CurrentExe(), logonTrigger: true, arguments: "--tray");
+        CheckCanEnable(Installer.IsRunningInstalled);
+        CreateTask(AutostartTask, "Oturum açılışında başlat", AppLauncher.EntryPoint, logonTrigger: true, arguments: "--tray");
+    }
+
+    /// <summary>
+    /// Görev exe'yi UAC sormadan yönetici olarak başlatır. Kurulu olmayan exe kullanıcının yazabildiği bir klasördedir
+    /// (İndirilenler); göreve yazılsaydı herhangi bir program onu değiştirip yönetici yetkisi kazanabilirdi.
+    /// </summary>
+    internal static void CheckCanEnable(bool isInstalled)
+    {
+        if (!isInstalled) throw new InvalidOperationException("bu ayar yalnızca kurulu uygulamada açılabilir.");
     }
 
     /// <summary>UAC'siz başlatma görevini (yeniden) oluşturur.</summary>
@@ -72,10 +79,23 @@ public static partial class AutoStart
         foreach (var task in SharedLauncherTasks) Delete(task);
     }
 
-    public static bool TaskExists(string name) => RunSchtasks("/query", "/tn", name).ExitCode == 0;
+    private static bool TaskExists(string name) => RunSchtasks("/query", "/tn", name).ExitCode == 0;
 
-    /// <summary>Görevi hemen çalıştırır; başarılıysa true.</summary>
-    public static bool Run(string name) => RunSchtasks("/run", "/tn", name).ExitCode == 0;
+    /// <summary>
+    /// UAC'siz başlatma görevini çalıştırır; başarılıysa true. Görevin açacağı dosya yerinde değilse (ör. antivirüs sildi)
+    /// denenmez: schtasks yine de "başarılı" derdi ve uygulama hiç açılmazdı.
+    /// </summary>
+    public static bool TryRunLauncher()
+    {
+        var (code, xml) = RunSchtasks("/query", "/tn", LauncherTask, "/xml");
+        return code == 0 && ReadCommand(xml) is { } exe && File.Exists(exe) && Run(LauncherTask);
+    }
+
+    /// <summary>Görev XML'indeki çalıştırılacak dosya.</summary>
+    internal static string? ReadCommand(string xml) =>
+        CommandRegex().Match(xml) is { Success: true } m ? System.Net.WebUtility.HtmlDecode(m.Groups[1].Value.Trim().Trim('"')) : null;
+
+    private static bool Run(string name) => RunSchtasks("/run", "/tn", name).ExitCode == 0;
 
     /// <summary>Bütün kullanıcıların görevlerini siler (kaldırma).</summary>
     public static void RemoveAll()
@@ -100,9 +120,6 @@ public static partial class AutoStart
     }
 
     private static void Delete(string name) => RunSchtasks("/delete", "/tn", name, "/f");
-
-    private static string CurrentExe() =>
-        Environment.ProcessPath ?? throw new InvalidOperationException("Uygulama yolu bulunamadı.");
 
     [SupportedOSPlatform("windows")]
     private static void CreateTask(string name, string description, string exe, bool logonTrigger, string? arguments)
@@ -167,6 +184,9 @@ public static partial class AutoStart
         p.WaitForExit();
         return (p.ExitCode, output);
     }
+
+    [GeneratedRegex(@"<Command>([^<]*)</Command>")]
+    private static partial Regex CommandRegex();
 
     [GeneratedRegex(@"<UserId>([^<]*)</UserId>")]
     private static partial Regex UserIdRegex();

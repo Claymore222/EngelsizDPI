@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Native AOT: .NET çalışma zamanı yüklenmez, dolayısıyla DOTNET_*/CORECLR_* değişkenleriyle içine kod sokulamaz.
+       EngelsizDPI.csproj yayında bunu derleyip ana exe'ye gömer; ayrıca yayınlanmaz. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>EngelsizDPI.Launcher</AssemblyName>
+    <RootNamespace>EngelsizDPI.Launcher</RootNamespace>
+    <ApplicationIcon>..\EngelsizDPI\Assets\app.ico</ApplicationIcon>
+    <Version>1.0.0</Version>
+    <Product>EngelsizDPI</Product>
+    <!-- UAC penceresinde görünen ad. -->
+    <AssemblyTitle>EngelsizDPI</AssemblyTitle>
+    <PublishAot>true</PublishAot>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <StackTraceSupport>false</StackTraceSupport>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+</Project>

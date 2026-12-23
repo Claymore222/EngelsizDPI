@@ -53,4 +53,17 @@
     <EmbeddedResource Include="..\..\packs\packs.json" LogicalName="packs.json" Link="packs.json" />
   </ItemGroup>
 
+  <!-- Yönetici görevlerinin çalıştırdığı başlatıcı (Native AOT) yalnızca yayında derlenip exe'ye gömülür; geliştirme
+       derlemesinde yoktur ve uygulama onsuz da çalışır. Visual Studio'nun C++ araçlarını ister. -->
+  <Target Name="EmbedLauncher" BeforeTargets="BeforeBuild" Condition="'$(PublishSingleFile)' == 'true'">
+    <PropertyGroup>
+      <LauncherOutput>$(MSBuildProjectDirectory)\$(IntermediateOutputPath)launcher\</LauncherOutput>
+    </PropertyGroup>
+    <!-- Native AOT, C++ araçlarını vswhere ile bulur; Visual Studio onu PATH'e eklemez. -->
+    <Exec Command="set &quot;PATH=%25PATH%25;%25ProgramFiles(x86)%25\Microsoft Visual Studio\Installer&quot; &amp;&amp; &quot;$(DOTNET_HOST_PATH)&quot; publish &quot;..\EngelsizDPI.Launcher\EngelsizDPI.Launcher.csproj&quot; -c Release -r $(RuntimeIdentifier) -p:Version=$(Version) -o &quot;$(LauncherOutput.TrimEnd('\'))&quot;" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(LauncherOutput)EngelsizDPI.Launcher.exe" LogicalName="launcher.exe" />
+    </ItemGroup>
+  </Target>
+
 </Project>

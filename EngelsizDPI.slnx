@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/EngelsizDPI/EngelsizDPI.csproj" />
+    <Project Path="src/EngelsizDPI.Launcher/EngelsizDPI.Launcher.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/EngelsizDPI.Tests/EngelsizDPI.Tests.csproj" />

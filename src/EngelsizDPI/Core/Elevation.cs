@@ -33,7 +33,7 @@ public static class Elevation
         // kendisi bozuk sayılsa da görevle açılır: geri dönüşü (StartupHealth) yönetici olarak o yapar.
         if (!fromTask && args.Length == 0 &&
             (Installer.IsRunningInstalled || Installer.IsInstalledAndCurrent()) &&
-            AutoStart.TaskExists(AutoStart.LauncherTask) && AutoStart.Run(AutoStart.LauncherTask))
+            AutoStart.TryRunLauncher())
             return;
 
         if (fromTask) Log.Write("Başlatma görevi yönetici yetkisi vermedi (hesap yönetici değil mi?); UAC isteniyor");
@@ -42,7 +42,8 @@ public static class Elevation
 
     private static void RelaunchWithUac(string[] args)
     {
-        var psi = new ProcessStartInfo(Environment.ProcessPath!)
+        // Kurulu kopya burada da temiz ortamla açılır (bkz. AppLauncher).
+        var psi = new ProcessStartInfo(Installer.IsRunningInstalled ? AppLauncher.EntryPoint : Environment.ProcessPath!)
         {
             UseShellExecute = true,
             Verb = "runas",
